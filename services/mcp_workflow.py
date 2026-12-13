@@ -19,7 +19,7 @@ WORKFLOWS = {
         "steps": [("calculate_natal_structure_graph", "计算定位链、闭环、汇聚、相位构型及依赖关系")],
     },
     "natal": {
-        "label": "本命盘", "patterns": (r"本命盘|出生星盘|\bnatal\b|birth chart",),
+        "label": "本命盘", "patterns": (r"本命盘|本命(?=和|与|及|、|，|$)|出生星盘|\bnatal\b|birth chart",),
         "needed": _BIRTH + ["宫制 placidus, whole_sign, equal, koch, regiomontanus, porphyry, campanus"],
         "steps": [("calculate_natal_chart", "取得本命盘数据"),
                   ("verify_natal_claims", "解读前核对星座、宫位、逆行和相位事实")],
@@ -41,7 +41,7 @@ WORKFLOWS = {
     },
     "transits": {
         "label": "本命行运", "patterns": (r"行运|\btransits?\b",),
-        "needed": _BIRTH + ["查询起止日期 from_date 和 to_date"],
+        "needed": _BIRTH + ["当地起止日期 from_date 和 to_date，行运地点 transit_location_id 可选，默认出生地"],
         "steps": [("calculate_transits_to_natal", "取得所选区间的精确行运接触")],
     },
     "solar_arc": {
@@ -83,7 +83,7 @@ WORKFLOWS = {
     },
     "sky": {
         "label": "当前天象", "patterns": (r"当前天象|今日天象|天空|天象|sky",),
-        "needed": ["观测时刻 moment（可选；默认当前时刻）"],
+        "needed": ["观测时刻 moment，省略取当前时刻。未带时区的当地时间需提供 location_id"],
         "steps": [("get_current_sky", "取得所选时刻的天象数据")],
     },
     "timeline_synthesis": {
@@ -131,14 +131,14 @@ WORKFLOWS.update({
     },
     "sky_chart": {
         "label": "指定地点天象盘", "patterns": (r"(?:当前|今日|今天)?天象盘|sky chart|(?:画|绘制|出图)\s*(?:一张|一下)?\s*(?:当前|今日|今天)?(?:天象|天空)",),
-        "needed": ["已确认的观测地点 location_id", "观测时刻 moment（带时区；可选，默认当前时刻）"],
+        "needed": ["已确认的观测地点 location_id", "观测地点的当地时刻 moment，省略取当前时刻"],
         "steps": [("calculate_sky_chart", "取得指定时刻、地点的星体、宫位和四轴数据")],
         "location_purpose": "确认观测地点；不要求是出生地",
         "render_step": ("render_sky_chart", "生成指定时刻、地点的天象盘 PNG"),
     },
     "transit_snapshot": {
         "label": "单一时刻行运与双盘", "patterns": (r"行运(?:快照|双盘)|(?:现在|此刻|当前|今天|今日)的?行运|transit (?:snapshot|biwheel)|(?:current|now) transits?",),
-        "needed": _BIRTH + ["行运时刻 moment（带时区；可选，默认当前时刻）"],
+        "needed": _BIRTH + ["当地行运时刻 moment，省略取当前时刻。行运地点 transit_location_id 可选，默认出生地"],
         "steps": [("get_transit_snapshot", "取得一个时刻的行运位置及对本命的容许度内相位")],
         "render_step": ("render_transit_biwheel", "生成本命内圈、行运外圈的双盘 PNG"),
     },
@@ -178,7 +178,7 @@ WORKFLOWS.update({
     },
     "aspect_windows": {
         "label": "当前相位容许度窗口", "patterns": (r"相位(?:出入|容许度)?窗口|aspect windows?",),
-        "needed": ["已确认的计算地点 location_id（用于福点与精神点）", "观测时刻 moment（带时区；可选）"],
+        "needed": ["已确认的计算地点 location_id（用于福点与精神点）", "观测地点的当地时刻 moment，可选"],
         "location_purpose": "确认福点与精神点的计算地点",
         "steps": [("calculate_aspect_windows", "取得当前容许度内相位及已经过、剩余的窗口时间")],
     },
@@ -212,7 +212,7 @@ _EVENT_SCOPE = re.compile(
     r"精确(?:发生)?(?:日期|时间|相位)|起止|区间|到年底|到明年|未来|"
     r"从.+?(?:到|至)|exact (?:dates?|events?|aspects?)|date range|through|next year")
 _EXPLICIT_SNAPSHOT = re.compile(r"行运(?:快照|双盘)|transit (?:snapshot|biwheel)")
-_DRAWING = re.compile(r"画|绘制|出图|图片|格局图|大表图|双盘|\bdraw\b|\brender\b|\bimage\b|\bpng\b|\bbiwheel\b")
+_DRAWING = re.compile(r"画|绘制|出图|图片|格局图|大表图|盘图|双盘|\bdraw\b|\brender\b|\bimage\b|\bpng\b|\bbiwheel\b")
 
 
 def _output_mode(phrase):

@@ -209,29 +209,29 @@ def _boundary(res: PointResolver, k1: str, k2: str, angle: float, orb: float,
     prev_jd = jd0
     t = 0.0
     while t < span:
-        t += step
+        t = min(span, t + step)
         jd = jd0 + direction * t
         if watch_sect and res.is_diurnal(jd) != sect0:
-            # 二分定位交界本身，把窗口截到这里
-            lo, hi = (prev_jd, jd) if direction > 0 else (jd, prev_jd)
+            # 一步内可能先越出容许度，再跨昼夜。先把搜索限在同一公式的连续区间。
+            same, other = prev_jd, jd
             for _ in range(_BISECT_ITERS):
-                mid = (lo + hi) / 2.0
-                same = res.is_diurnal(mid) == sect0
-                if direction > 0:
-                    lo, hi = (mid, hi) if same else (lo, mid)
+                mid = (same + other) / 2.0
+                if res.is_diurnal(mid) == sect0:
+                    same = mid
                 else:
-                    lo, hi = (lo, mid) if same else (mid, hi)
-            return (lo + hi) / 2.0, "sect_change"
+                    other = mid
+            if res.abs_dev(k1, k2, angle, same) <= orb:
+                return (same + other) / 2.0, "sect_change"
+            jd = same
         if res.abs_dev(k1, k2, angle, jd) >= orb:
-            lo, hi = (prev_jd, jd) if direction > 0 else (jd, prev_jd)
+            inside, outside = prev_jd, jd
             for _ in range(_BISECT_ITERS):
-                mid = (lo + hi) / 2.0
-                inside = res.abs_dev(k1, k2, angle, mid) < orb
-                if direction > 0:
-                    lo, hi = (mid, hi) if inside else (lo, mid)
+                mid = (inside + outside) / 2.0
+                if res.abs_dev(k1, k2, angle, mid) < orb:
+                    inside = mid
                 else:
-                    lo, hi = (lo, mid) if inside else (mid, hi)
-            return (lo + hi) / 2.0, None
+                    outside = mid
+            return (inside + outside) / 2.0, None
         prev_jd = jd
     return jd0 + direction * span, "search_limit"
 

@@ -3,7 +3,7 @@
 Every data tool is explicitly registered. Invalid results are withheld, not
 returned alongside an error. No reports, birth inputs or snapshots are stored.
 """
-from hellenicstar_core.iso_time import parse_iso_datetime
+from hellenicstar_core.iso_time import parse_iso_datetime, parse_datetime_param
 from datetime import date, datetime, timedelta, timezone
 import math
 from zoneinfo import ZoneInfo
@@ -263,7 +263,15 @@ def domain_checks(tool,d,args):
         require(d['as_of']==args['as_of'],'/as_of','reference_date_matches_input')
     if args.get('moment'):
         stamp=d.get('moment',d.get('timestamp'))
-        if stamp: require(instant(stamp)==instant(args['moment']),'/moment','instant_matches_input')
+        if stamp:
+            expected = instant(args['moment'].strip())
+            if expected.tzinfo is None:
+                from services.location_resolver import LocationResolver
+                loc = args.get('transit_location_id') or args.get('location_id')
+                place = LocationResolver().resolve(location_id=loc.strip()) if loc else None
+                require(place is not None, '/moment', 'local_time_requires_location')
+                expected = parse_datetime_param(args['moment'], tz_name=place.tz_iana)
+            require(instant(stamp)==expected,'/moment','instant_matches_input')
     if family=='planetary_scan':
         require(d['event_count'] >= 0, '/event_count', 'nonnegative_count')
         if d['settings']['output_precision'] != 'year_summary':
@@ -316,15 +324,23 @@ def domain_checks(tool,d,args):
         for r in rows: require(r['house']==r['age']%12+1,'/annual_profections/years','annual_house_from_age')
     elif family=='solar_arc':
         s=d['settings']; require(0<=s['age_from']<s['age_to']<=80,'/settings','solar_arc_age_bounds')
-        require(s['wheel_date']==args['as_of'],'/settings/wheel_date','reference_date_matches_input')
+        require(s['reference_date']==args['as_of'],'/settings/reference_date','reference_date_matches_input')
+        if args.get('wheel_age') is not None:
+            from services.solar_arc_compute import _age_to_date
+            birth = datetime.fromisoformat(d['birth_context']['civil_dt'])
+            require(s['wheel_date'] == _age_to_date(birth, args['wheel_age']),
+                    '/settings/wheel_date', 'wheel_date_matches_requested_age')
+        elif 0 < s['wheel_age'] < 80:
+            require(s['wheel_date'] == s['reference_date'], '/settings/wheel_date', 'wheel_date_matches_reference')
         require(bool(d['directed_positions_at_wheel_age']['planets']),'/directed_positions_at_wheel_age','directed_positions_present')
         for r in d['aspect_matrix']:
             require(s['age_from']-.02<=r['age']<=s['age_to']+.02,'/aspect_matrix','event_inside_age_range')
             require(r['angle'] in (0,90,180),'/aspect_matrix','hard_aspect_angle')
     elif family in ('transit_events','ingresses'):
+        zone = ZoneInfo(d['settings']['timezone'])
         require(d['event_count']==len(d['events']),'/event_count','count_matches_rows')
         for r in d['events']:
-            t=instant(r['exact_utc'])
+            t=instant(r['exact_utc']).astimezone(zone)
             if args.get('from_date'): require(t.date()>=date.fromisoformat(args['from_date']),'/events','event_after_range_start')
             if args.get('to_date'): require(t.date()<=date.fromisoformat(args['to_date']),'/events','event_before_range_end')
             if family=='ingresses': require(r['entered_house']!=r['left_house'],'/events','ingress_changes_house')
@@ -439,6 +455,11 @@ def domain_checks(tool,d,args):
             for r in d[field]: require(r['start_age']<=r['end_age'],'/'+field,'cycle_age_order')
     elif family=='progressed':
         phase(d['phase'],'/phase'); sorted_dates(d['timeline'],'date','/timeline')
+        transition = d.get('current_phase_transition')
+        if transition is not None:
+            require(transition['phase_num'] == d['phase']['phase_num'],
+                    '/current_phase_transition', 'current_lunation_phase_matches_transition')
+            require(transition['saturn'] == d['saturn'], '/saturn', 'saturn_at_phase_start')
         for r in d['timeline']:
             require(1<=r['phase_num']<=8 and r['phase_name']==PHASES[r['phase_num']-1],'/timeline','phase_label_matches_number')
     elif family=='lunar_return':
@@ -529,7 +550,10 @@ def domain_checks(tool,d,args):
             for t in h['tracks']:
                 require(bool(t['chain']) and t['chain'][0]['planet']==t['house_ruler'],'/houses/tracks/chain','chain_starts_with_ruler')
     elif family=='lifetime':
-        require(len(d['chapters'])==12,'/chapters','twelve_seven_year_chapters')
+        require([c['years'] for c in d['chapters']] == [7] * 11 + [8],
+                '/chapters', 'chapter_lengths_match_age_range')
+        for key, count in d['counts'].items():
+            require(count == sum(c[key] for c in d['chapters']), '/counts/' + key, 'lifetime_counts_match')
         require(sum(c['total'] for c in d['chapters'])==d['total_events'],'/total_events','chapter_total_matches')
         for c in d['chapters']:
             require(c['slow']+c['fast']==c['total']==c['axes']+c['points']==sum(c['planets'].values()),'/chapters','count_partitions_match')

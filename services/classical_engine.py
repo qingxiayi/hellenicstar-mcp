@@ -14,6 +14,7 @@ Provenances:
 from __future__ import annotations
 
 from typing import Dict, List, Optional, Tuple, Any
+from hellenicstar_core.natal_tables import natal_degrees
 
 # ═══════════════════════════════════════════════════════════
 #  CONSTANTS & SIGN DEFINITIONS
@@ -197,7 +198,7 @@ def compute_essential_dignities(planet_key: str, longitude: float, is_diurnal: b
 
     return {
         "sign": SIGN_NAMES_ZH[sign_idx],
-        "degree_in_sign": round(deg_in_sign, 4),
+        "degree_in_sign": natal_degrees(deg_in_sign),
         "domicile": is_domicile,
         "exaltation": is_exaltation,
         "triplicity": is_triplicity,
@@ -552,10 +553,10 @@ def compute_lots(
         item = {
             "key": entry["key"],
             "name_zh": entry["name_zh"],
-            "longitude": round(lon, 4),
+            "longitude": natal_degrees(lon),
             "sign": SIGN_NAMES_ZH[sign_idx],
             "sign_zh": SIGN_NAMES_ZH[sign_idx],
-            "degree_in_sign": round(lon % 30.0, 4),
+            "degree_in_sign": natal_degrees(lon % 30.0),
             "house": active_house,
             "house_system": house_system,
             "house_whole_sign": hw,

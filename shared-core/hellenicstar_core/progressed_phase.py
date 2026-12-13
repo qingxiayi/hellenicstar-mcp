@@ -154,7 +154,7 @@ def phase_timeline(birth_jd, as_of_jd, max_age=100, tz=None):
             })
             age += 1.0  # 跳过本次命中，继续找下一圈同一边界
 
-    boundaries.sort(key=lambda b: b["age"])
+    boundaries.sort(key=lambda b: b["civil_jd"])
 
     next_boundary = None
     for b in boundaries:
@@ -259,27 +259,35 @@ def _summary_text(phase, transition):
     return text
 
 
-def build_report(birth_jd, as_of_jd, natal_cusps, natal_axes, max_age=100, tz=None):
-    """组装次限月相、换相日月定位与行运土星快照为最终响应 dict。"""
+def build_report(birth_jd, as_of_jd, natal_cusps, natal_axes, max_age=100, tz=None,
+                 *, extend_timeline=False):
+    """当前与下次换相按查询时刻确定。可选将补算的换相也列入时间表。"""
+    if not birth_jd <= as_of_jd <= birth_jd + MAX_SUPPORTED_AGE * TROPICAL_YEAR_DAYS:
+        raise ValueError(f"次限月相查询时刻须在出生至 {MAX_SUPPORTED_AGE} 岁之间。")
     age = (as_of_jd - birth_jd) / TROPICAL_YEAR_DAYS
     phase = phase_snapshot(birth_jd, age)
-    timeline = phase_timeline(birth_jd, as_of_jd, max_age=max_age, tz=tz)
-
-    # 土星的参照时刻是“月相阶段切换发生时”，不是查询当天。
-    # 每个时间轴节点都绑定它自己 civil_jd 上的行运土星快照；
-    # 顶部卡片取 as_of_jd 之前最近的一次切换（即当前阶段起点）。
-    for boundary in timeline["timeline"]:
+    # 时间表长度由调用方决定，不能让表尾的旧阶段替代实际查询时刻的阶段。
+    cutoff = birth_jd + max_age * TROPICAL_YEAR_DAYS
+    horizon = MAX_SUPPORTED_AGE if as_of_jd > cutoff else max_age
+    timeline = phase_timeline(birth_jd, as_of_jd, max_age=horizon, tz=tz)
+    if timeline["next_phase"] is None and horizon < MAX_SUPPORTED_AGE:
+        timeline = phase_timeline(birth_jd, as_of_jd, max_age=MAX_SUPPORTED_AGE, tz=tz)
+    boundaries = timeline["timeline"]
+    current_transition = next(
+        (b for b in reversed(boundaries) if b["civil_jd"] <= as_of_jd), None,
+    )
+    rows = [b for b in boundaries if extend_timeline or b["civil_jd"] <= cutoff]
+    # 只补齐表内和当前、下次换相的快照。土星取各节点换相瞬间的位置。
+    for boundary in boundaries:
+        if (not extend_timeline and boundary["civil_jd"] > cutoff
+                and boundary is not current_transition and boundary is not timeline["next_phase"]):
+            continue
         boundary["progressed_lights"] = progressed_lights_snapshot(
             birth_jd, boundary["civil_jd"], natal_cusps,
         )
         boundary["saturn"] = saturn_snapshot(
             boundary["civil_jd"], natal_cusps, natal_axes,
         )
-    current_transition = next(
-        (boundary for boundary in reversed(timeline["timeline"])
-         if boundary["civil_jd"] <= as_of_jd),
-        None,
-    )
     saturn = current_transition["saturn"] if current_transition else None
     return {
         "engine_version": ENGINE_VERSION,
@@ -287,7 +295,7 @@ def build_report(birth_jd, as_of_jd, natal_cusps, natal_axes, max_age=100, tz=No
         "phase": phase,
         "days_to_next_phase": timeline["days_to_next_phase"],
         "next_phase": timeline["next_phase"],
-        "timeline": timeline["timeline"],
+        "timeline": rows,
         "current_phase_transition": current_transition,
         "saturn": saturn,
         "summary": _summary_text(phase, current_transition),

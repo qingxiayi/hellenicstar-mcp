@@ -264,6 +264,28 @@ class LocationResolver:
         return None
 
     # ── 1. location_id 命中 ──────────────────────────────────
+    def display_name(self, snap: LocationSnapshot) -> str:
+        """Use only the confirmed location ID. Never geocode a different place."""
+        if snap.location_id.startswith(_COORD_ID_PREFIX):
+            return f"{snap.lat_wgs84:.6f}, {snap.lng_wgs84:.6f}"
+        if snap.location_id.startswith(_AMAP_ID_PREFIX):
+            cached = _amap_cache_lookup(snap.location_id)
+            return (cached and cached["name"]) or snap.location_id[len(_AMAP_ID_PREFIX):]
+        conn = self._conn()
+        if conn is not None:
+            try:
+                row = conn.execute(
+                    """SELECT name FROM place_names WHERE location_id = ?
+                       ORDER BY CASE lang WHEN 'zh' THEN 0 WHEN 'main' THEN 1 ELSE 2 END,
+                                is_preferred DESC, length(name), name LIMIT 1""",
+                    (snap.location_id,),
+                ).fetchone()
+                if row:
+                    return row["name"]
+            finally:
+                conn.close()
+        return snap.location_id
+
     def _by_id(self, location_id: str) -> Optional[LocationSnapshot]:
         if location_id.startswith(_COORD_ID_PREFIX):
             match = _COORD_ID_RE.fullmatch(location_id)

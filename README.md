@@ -2,6 +2,8 @@
 
 [English](README_en.md) | [中文说明](README.md)
 
+[v0.1.19 版本说明](docs/release-status.md) · 共享计算包 0.1.6 · 行运支持按所选地点和日期自动识别时区。
+
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/downloads/)
 [![qingxiayi/hellenicstar-mcp MCP server](https://glama.ai/mcp/servers/qingxiayi/hellenicstar-mcp/badges/score.svg)](https://glama.ai/mcp/servers/qingxiayi/hellenicstar-mcp)
@@ -50,7 +52,8 @@ Streamable HTTP。客户端负责交互与解读，服务返回可核对的计�
 
 | 工具 | 返回内容 | 时间范围与选项 |
 | --- | --- | --- |
-| `calculate_saturn_jupiter_cycles` | 土星、木星与本命 ASC、IC、DSC、MC 的精确合轴事件；顺逆行方向与重复经过记录；两颗行运星之间的合相、上刑、冲相、下刑；各自的象限阶段与指定日期的周期位置 | 默认出生至 80 岁；`max_age` 可设为 1–120；`as_of` 指定观察日期 |
+| `calculate_saturn_jupiter_cycles` | 土星、木星每轮经过同一本命轴点，取第一次顺行日期。出生时在 10° 内会标记出生起点。另列土木相位、象限阶段与指定日期的周期位置 | 默认出生至 80 岁；`max_age` 可设为 1–120；`as_of` 指定观察日期 |
+| `calculate_transits_to_natal` | 查看每次精确过轴，包括逆行返回和再次顺行，列出同一组里的次数和顺序 | `target_scope="axes"`，`planet="saturn"` 或 `"jupiter"`，每次最多三年 |
 | `calculate_house_ingresses` | 土星、木星进入本命普拉西度十二宫的时间表，包含顺行进入、逆行返回、离开时间及停留时长 | 0—84 岁，截止于 85 岁生日前；可按星体及起止日期筛选 |
 | `render_saturn_jupiter_cycles` | 1200 × 660 PNG 全景波形图：土木过轴节点、MC / ASC–DSC / IC 参照线、节点文字避让及观察日期对应的年龄指示线 | 默认出生至 80 岁；支持 `max_age`、`as_of` 和姓名标签 |
 

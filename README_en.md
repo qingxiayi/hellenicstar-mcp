@@ -1,5 +1,7 @@
 # HellenicStar Astrology MCP Server
 
+[Release v0.1.19](docs/release-status.md) uses calculation core 0.1.6. Transit tools can resolve local time from the selected place and date.
+
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/downloads/)
 [![MCP](https://img.shields.io/badge/Protocol-MCP-orange.svg)](https://modelcontextprotocol.io/)
@@ -84,7 +86,8 @@ Look up when Saturn and Jupiter cross natal angles, enter houses, and return acr
 
 | Tool | Output | Range and options |
 | --- | --- | --- |
-| `calculate_saturn_jupiter_cycles` | Exact Saturn and Jupiter conjunctions with natal ASC, IC, DSC and MC; direction and repeated crossings; conjunctions, waxing squares, oppositions and waning squares between transiting Saturn and Jupiter; quadrant phases and cycle position on a selected date | Birth to age 80 by default; `max_age` accepts 1–120; `as_of` selects the reference date |
+| `calculate_saturn_jupiter_cycles` | First direct crossing per natal angle series, with a separate 10° birth marker convention. Includes conjunctions, waxing squares, oppositions and waning squares between transiting Saturn and Jupiter; quadrant phases and cycle position on a selected date | Birth to age 80 by default; `max_age` accepts 1–120; `as_of` selects the reference date |
+| `calculate_transits_to_natal` | All exact angle crossings, including retrograde and repeat passages, with contact order | Set `target_scope="axes"` and `planet="saturn"` or `"jupiter"` for up to three years per call |
 | `calculate_house_ingresses` | Entries into the twelve natal Placidus houses, including direct entries, retrograde re-entries, exit times and durations | Ages 0–84, ending before the 85th birthday; optional planet and date filters |
 | `render_saturn_jupiter_cycles` | A 1200 × 660 PNG panorama with angle-crossing nodes, MC / ASC–DSC / IC reference lines, label collision avoidance and an age marker for the reference date | Birth to age 80 by default; accepts `max_age`, `as_of` and a name label |
 

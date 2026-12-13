@@ -323,7 +323,7 @@ def test_extended_tools_keep_birth_time_and_range_guards():
     too_long = ext.transit_events_data(**BIRTH, from_date="2020-01-01", to_date="2026-12-31")
     assert too_long["status"] == "invalid_input"
     naive = ext.transit_snapshot_data(**BIRTH, moment="2026-10-08T12:00:00")
-    assert naive["status"] == "invalid_input"
+    assert naive["status"] == "ok" and naive["moment"].endswith("+02:00")
 
 
 def test_remaining_miniprogram_algorithms_reach_the_plugin():

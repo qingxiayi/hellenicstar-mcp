@@ -37,7 +37,7 @@ class NatalClaim(BaseModel):
     quote: StrictStr = Field(min_length=1, max_length=1000,
                             description="Exact draft quote represented by this claim; echoed, not parsed.")
     kind: StrictStr = Field(max_length=40, description="sign, house, retrograde or aspect; other kinds are unverified.")
-    point: StrictStr = Field(max_length=60, description="Planet or axis key, e.g. moon, saturn, asc; Chinese names accepted.")
+    point: StrictStr = Field(max_length=60, description="Planet or axis key, e.g. moon, saturn, asc. north_node and south_node are mean nodes only. Chinese names accepted.")
     value: StrictStr | StrictInt | StrictBool = Field(description="Claimed sign name, house integer, retrograde boolean or aspect name/angle.")
     other_point: StrictStr | None = Field(default=None, max_length=60,
                                          description="Second point, required only for an aspect claim.")
@@ -58,9 +58,17 @@ _POINT_ALIASES = {**{key: key for key in _POINTS},
                   "上升": "asc", "下降": "dsc", "凯龙": "chiron",
                   "ascendant": "asc", "descendant": "dsc",
                   "midheaven": "mc", "imum_coeli": "ic"}
-_POINT_ALIASES.update({"true_north_lunar_node": "north_node",
-                       "true_south_lunar_node": "south_node",
+_POINT_ALIASES.update({"mean_north_lunar_node": "north_node", "mean_north_node": "north_node",
+                       "mean_south_lunar_node": "south_node", "mean_south_node": "south_node",
+                       "平均北交点": "north_node", "平均南交点": "south_node",
+                       "平均北交": "north_node", "平均南交": "south_node",
                        "part_of_fortune": "pars_fortuna", "part_of_spirit": "pars_spiritus"})
+# These historical engine keys name mean positions in the server's own table.
+# They must never be treated as aliases for a claim submitted by a client.
+_TABLE_POINTS = {**_POINT_ALIASES, "true_north_lunar_node": "north_node",
+                 "true_south_lunar_node": "south_node"}
+_TRUE_NODES = {"true_north_lunar_node", "true_south_lunar_node", "true_north_node",
+               "true_south_node", "真北交点", "真南交点", "真北交", "真南交"}
 _SIGNS = dict(zip(
     ("aries", "taurus", "gemini", "cancer", "leo", "virgo", "libra", "scorpio",
      "sagittarius", "capricorn", "aquarius", "pisces"),
@@ -99,6 +107,8 @@ def _claim_result(claim, table, index):
     if claim["scope"] != "natal":
         return {**out, "reason": "仅核对本命事实；此断言属于其他盘或时间范围。"}
     kind = claim["kind"]
+    if _TRUE_NODES.intersection((_key(claim["point"]), _key(claim.get("other_point")))):
+        return {**out, "reason": "本盘使用平均交点，无法核验真交点断言。"}
     point = _POINT_ALIASES.get(_key(claim["point"]))
     other = _POINT_ALIASES.get(_key(claim.get("other_point")))
     if kind not in {"sign", "house", "retrograde", "aspect"} or point is None:
@@ -111,8 +121,8 @@ def _claim_result(claim, table, index):
         if angle not in {0, 60, 90, 120, 150, 180} or other is None or other == point:
             return {**out, "reason": "请提供两个不同星体及可识别的相位名称或角度。"}
         matches = [(i, a) for i, a in enumerate(table["aspects"])
-                   if {_POINT_ALIASES.get(_key(a["point1"])),
-                       _POINT_ALIASES.get(_key(a["point2"]))} == {point, other}]
+                   if {_TABLE_POINTS.get(_key(a["point1"])),
+                       _TABLE_POINTS.get(_key(a["point2"]))} == {point, other}]
         if not matches:
             return {**out, "reason": "返回的相位表未包含该星体组合；缺记录不能证明该断言成立或被捏造。"}
         evidence = [{"path": f"/aspects/{i}", "value": a} for i, a in matches]

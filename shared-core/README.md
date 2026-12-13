@@ -1,4 +1,4 @@
-# HellenicStar calculation core 0.1.3
+# HellenicStar calculation core 0.1.6
 
 This directory contains the source for the pinned wheel in ../vendor. Run the MCP server from the repository root after installing requirements.lock. The host supplies the data directory and location resolver.
 

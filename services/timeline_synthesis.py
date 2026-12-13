@@ -92,13 +92,13 @@ def _progressed_context(snapshot, start, end):
     }
 
 
-def _local_day_start(day, zone):
+def local_day_start(day, zone):
     # At a skipped midnight, use its forward-normalized valid wall time.
     # A wholly skipped civil date is rejected rather than silently renamed.
     midnight = datetime.combine(day, datetime.min.time(), tzinfo=zone)
     valid = midnight.astimezone(timezone.utc).astimezone(zone)
     if valid.date() != day:
-        raise ValueError("查询边界日期在出生地时区不存在，请选择有效日期")
+        raise ValueError("查询边界日期在所选时区不存在，请选择有效日期")
     return valid
 
 
@@ -129,9 +129,9 @@ def resolve_timeline_range(birth_context: dict, target_year=None, span_years=1,
     zone = ZoneInfo(birth_context['tz_iana'])
     birth_local = datetime.fromisoformat(birth_context['civil_dt']).replace(
         tzinfo=zone, fold=birth_context.get('fold') or 0)
-    requested = _local_day_start(first, zone)
+    requested = local_day_start(first, zone)
     start = max(requested, birth_local)
-    end = _local_day_start(last, zone)
+    end = local_day_start(last, zone)
     if end <= birth_local or end > birth_local + timedelta(days=100 * 365.2425):
         raise ValueError("时间线需在出生后、黄道释放的 100 年窗口内")
     metadata = dict(mode=mode, requested_start_date=first.isoformat(),

@@ -5,15 +5,16 @@
 不依赖 Flask / DOM / 数据库 / 进程缓存。星历数据一律走 transit_ephemeris（strict swieph）。
 
 保留香港页面的事件语义（事件类别、去重、周期号、0 岁归零），但数值以精确星历为准：
-1 日步长扫描候选窗口，符号变号处用二分求根精化到分钟级（§6.2），不停留在逐日峰值。
+1 日步长扫描候选窗口，符号变号处用二分求根精化到毫秒级（§6.2），不停留在逐日峰值。
 
 事件规则见设计 §7；事件身份键见 §7.3。
 """
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional
 
 from .transit_ephemeris import body_at
+from .transit_utils import _sample_times, station_grid
 
 RULE_VERSION = "hk-visible-rules-precise-1"
 
@@ -40,9 +41,10 @@ _BIRTH_ZERO_ORB = 10.0
 _AGE_ZERO_CUTOFF = 1.0
 
 _DAYS_PER_YEAR = 365.25
-_SCAN_STEP_DAYS = 1.0
-# 二分求根终止：窗口收敛到 <1 分钟（1/1440 日）。
-_REFINE_EPS_DAYS = 1.0 / 1440.0
+_SCAN_STEP_MINUTES = 1440
+_STATION_EPS = 1e-9  # 度/日，区分触轴停留与穿过轴点
+# 末段长度可能随查询区间变化。收敛到一毫秒内，避免同一过轴落在不同分钟。
+_REFINE_EPS_DAYS = 0.001 / 86400.0
 _REFINE_MAX_ITER = 80
 # 变号连续性阈值：相邻样本角差跳变 >90° 视为 ±180 环绕，非真实过零。
 _CONTINUITY_LIMIT = 90.0
@@ -125,9 +127,11 @@ def _r(v, n=3):
 # —————————————————————— 时间换算 —————————————————————— #
 
 def _jd_to_utc_dt(jd: float) -> datetime:
-    # revjul can put a whole minute a few microseconds into the previous one.
-    from .transit_utils import utc_datetime_at_second
-    return utc_datetime_at_second(jd)
+    # 消除 JD 转换的微秒误差，同时保留整分或午夜前真实的小数秒。
+    from . import swiss as swe
+    year, month, day, hour = swe.revjul(jd, swe.GREG_CAL)
+    return datetime(year, month, day, tzinfo=timezone.utc) + timedelta(
+        milliseconds=round(hour * 3600000))
 
 
 def _jd_to_utc_iso(jd: float) -> str:
@@ -151,7 +155,7 @@ def _cycle_of(planet: str, age: float) -> int:
 # —————————————————————— 求根 —————————————————————— #
 
 def _bisect(f, lo: float, hi: float) -> float:
-    """f 在 [lo,hi] 连续且端点异号，二分到 <1 分钟。返回根 JD。"""
+    """f 在 [lo,hi] 连续且端点异号，二分到 <1 毫秒。返回根 JD。"""
     flo = f(lo)
     for _ in range(_REFINE_MAX_ITER):
         mid = 0.5 * (lo + hi)
@@ -165,7 +169,7 @@ def _bisect(f, lo: float, hi: float) -> float:
     return 0.5 * (lo + hi)
 
 
-def _scan_zeros(f, t0: float, t1: float):
+def _scan_zeros(f, t0: float, t1: float, *, grid=None):
     """在 [t0,t1] 上 1 日步长扫描 f 的过零点，返回精化后的根 JD 列表。
 
     只接受相邻样本连续（跳变 <90°）的变号，滤掉 ±180 环绕假过零。
@@ -173,15 +177,20 @@ def _scan_zeros(f, t0: float, t1: float):
     roots = []
     prev_t = t0
     prev = f(t0)
-    t = t0 + _SCAN_STEP_DAYS
-    while t <= t1 + 1e-9:
+    if prev == 0.0:
+        roots.append(t0)
+    if grid is None:
+        grid = _sample_times(t0, t1, _SCAN_STEP_MINUTES)
+    # 末段可能不足一天。网格点上的根只在首次到达时计入。
+    for t in grid[1:]:
+        if t <= prev_t:
+            continue
         cur = f(t)
-        if prev == 0.0:
-            roots.append(prev_t)
-        elif (prev < 0) != (cur < 0) and abs(cur - prev) < _CONTINUITY_LIMIT:
+        if cur == 0.0:
+            roots.append(t)
+        elif prev != 0.0 and (prev < 0) != (cur < 0) and abs(cur - prev) < _CONTINUITY_LIMIT:
             roots.append(_bisect(f, prev_t, t))
         prev_t, prev = t, cur
-        t += _SCAN_STEP_DAYS
     return roots
 
 
@@ -192,6 +201,12 @@ def _scan_conjunctions(planet: str, natal_axes: Dict[str, float],
     end_jd = birth_jd + max_age * _DAYS_PER_YEAR
     events: List[TransitEvent] = []
 
+    # 同一天内可能先顺行过轴又逆行折返。把留点插回日网格，四轴共享分段。
+    def position(jd):
+        pos = pos_fn(planet, jd)
+        return pos.longitude, pos.speed
+
+    grid, _ = station_grid(position, _sample_times(birth_jd, end_jd, _SCAN_STEP_MINUTES))
     for axis in AXES_ORDER:
         if axis not in natal_axes:
             continue
@@ -208,9 +223,9 @@ def _scan_conjunctions(planet: str, natal_axes: Dict[str, float],
             raw.append((birth_jd, natal_pos.direction, natal_pos.speed, natal_pos.longitude))
 
         # 过境合相：只记录顺行时的合轴（§7.1）。
-        for jd in _scan_zeros(sep, birth_jd, end_jd):
+        for jd in _scan_zeros(sep, birth_jd, end_jd, grid=grid):
             pos = pos_fn(planet, jd)
-            if pos.direction != "direct":
+            if pos.speed <= _STATION_EPS:
                 continue
             raw.append((jd, pos.direction, pos.speed, pos.longitude))
 
@@ -236,7 +251,7 @@ def _scan_conjunctions(planet: str, natal_axes: Dict[str, float],
             idx += 1
             events.append(_mk_conjunction(planet, axis, jd, age, direction,
                                           speed, plon, idx, tz))
-    events.sort(key=lambda e: e.age_years)
+    events.sort(key=lambda e: e.exact_jd)
     return events
 
 
@@ -261,6 +276,12 @@ def _scan_aspects(birth_jd: float, max_age: float, tz, pos_fn) -> List[TransitEv
     end_jd = birth_jd + max_age * _DAYS_PER_YEAR
     events: List[TransitEvent] = []
 
+    # 土木相位以相对速度的转向点分段，与任一行星自己的留点可能不同。
+    def relative(jd):
+        sat, jup = pos_fn("saturn", jd), pos_fn("jupiter", jd)
+        return (jup.longitude - sat.longitude) % 360, jup.speed - sat.speed
+
+    grid, _ = station_grid(relative, _sample_times(birth_jd, end_jd, _SCAN_STEP_MINUTES))
     for target, target_zh in ASPECT_TARGETS:
         def g(jd, _t=target):
             sat = pos_fn("saturn", jd).longitude
@@ -272,7 +293,7 @@ def _scan_aspects(birth_jd: float, max_age: float, tz, pos_fn) -> List[TransitEv
         # 0 岁：出生时有向角距目标 <=10° → 记 0 岁。
         if abs(g(birth_jd)) <= _BIRTH_ZERO_ORB:
             raw.append(birth_jd)
-        for jd in _scan_zeros(g, birth_jd, end_jd):
+        for jd in _scan_zeros(g, birth_jd, end_jd, grid=grid):
             raw.append(jd)
 
         raw.sort()
@@ -307,7 +328,7 @@ def _scan_aspects(birth_jd: float, max_age: float, tz, pos_fn) -> List[TransitEv
                 age_years=age, cycle=None, direction=direction, crossing_index=idx,
                 saturn_longitude=sat.longitude, jupiter_longitude=jup.longitude,
             ))
-    events.sort(key=lambda e: e.age_years)
+    events.sort(key=lambda e: e.exact_jd)
     return events
 
 

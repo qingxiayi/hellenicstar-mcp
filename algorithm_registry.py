@@ -177,7 +177,7 @@ _register_calculation('natal_aspect_dynamics', 'Natal aspect dynamics',
 _register_calculation('jones_pattern', 'Jones pattern and parallel natal view',
     'hellenicstar_core/jones_pattern.py', 'calculate_jones_pattern',
     'Ten-planet circular distribution classified by the local Jones/Sellar implementation. natal_jones_view projects classification, roles, uncertainty and selected-orb contacts separately from natal priority selection.',
-    source='proprietary', version='jones-miniapp-5 / natal-jones-view-v1',
+    source='proprietary', version='jones-miniapp-7 / natal-jones-view-v1',
     notes='Local operationalization of Jones/Sellar methods; see docs/natal-jones-parallel-view.md. No independent vote, natal promotion or psychological verification.')
 _register_calculation('planetary_aspect_scan', 'Planetary aspect interval scan',
     'services/planetary_aspect_scan.py', 'scan',

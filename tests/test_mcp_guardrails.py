@@ -206,10 +206,18 @@ def test_actual_mcp_contract_clarifies_partial_inputs_and_verifies_claims():
     asyncio.run(check())
 
 
-def test_natal_verifier_recognizes_node_and_lot_source_aliases(natal):
+def test_natal_verifier_reads_legacy_node_keys_but_requires_mean_node_claims(natal):
     rows = [a for a in natal['aspects']
             if a['point1'] in {'true_north_lunar_node', 'part_of_spirit', 'part_of_fortune'}]
     assert rows
-    checks = [claim('aspect', a['point1'], a['angle'], other_point=a['point2']) for a in rows]
+    names = {'true_north_lunar_node': 'mean_north_lunar_node',
+             'true_south_lunar_node': 'mean_south_lunar_node'}
+    checks = [claim('aspect', names.get(a['point1'], a['point1']), a['angle'],
+                    other_point=names.get(a['point2'], a['point2'])) for a in rows]
     out = verify_natal_claims_data(natal['fact_reference'], checks)
     assert out['counts']['supported'] == len(checks)
+    explicit_true = [claim('aspect', a['point1'], a['angle'], other_point=a['point2'])
+                     for a in rows if a['point1'] in names or a['point2'] in names]
+    assert explicit_true
+    result = verify_natal_claims_data(natal['fact_reference'], explicit_true)
+    assert result['counts']['unverified'] == len(explicit_true)

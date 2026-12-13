@@ -7,6 +7,7 @@ from services.calculator import (
 )
 from services.engine_adapter import calc_from_context
 from services.house_systems import calculate_houses
+from hellenicstar_core.natal_tables import natal_degrees
 
 _CACHE = _LRUCache(200)
 
@@ -35,7 +36,7 @@ def calculate_positions(year, month, day, hour, minute, location_id, house_syste
             sources.append((key, label, special[source]))
     for key_name, label, point in sources:
         lon = point['longitude']
-        rows.append(dict(key=key_name, cn=label, lon=round(lon, 4) % 360,
+        rows.append(dict(key=key_name, cn=label, lon=natal_degrees(lon),
                          sign=SIGN_CN.get(point['sign'], point['sign']),
                          house=frame.house_of(lon), retrograde=point.get('retrograde', False)))
     axes = {short: {'sign_zh': data['axes'][long]['sign_zh'], 'lon': data['axes'][long]['longitude']}

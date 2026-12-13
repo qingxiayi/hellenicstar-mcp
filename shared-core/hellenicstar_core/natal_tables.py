@@ -13,6 +13,17 @@ PLANET_CN = {
 }
 
 
+def natal_degrees(value: float) -> float:
+    """Keep four decimals unless rounding would change the degree or sign.
+
+    Consumers use these coordinates to derive signs, bounds and faces.
+    A position just below 360° must stay in Pisces until the actual ingress.
+    """
+    value %= 360.0
+    rounded = round(value, 4)
+    return value if int(rounded) != int(value) else rounded
+
+
 def context_token(name, ctx, product_version):
     """计算缓存指纹（plan §4.3）：完全决定一张盘的稳定字段。
     含 name + location_id + 坐标 + tz_iana + 民用时刻 + fold —— 下拉选 / 打字 / 案例
@@ -75,7 +86,7 @@ def _build_natal_planets_full(data, asc_lon, cusps, fof_lon=None, pos_lon=None):
         result.append({
             "key": pk,
             "cn": planet_cn,
-            "lon": round(lon, 4),
+            "lon": natal_degrees(lon),
             "sign": sign_cn,
             "sign_idx": sign_idx,
             "deg": deg,
@@ -98,7 +109,7 @@ def _build_natal_planets_full(data, asc_lon, cusps, fof_lon=None, pos_lon=None):
     result.append({
         "key": "asc",
         "cn": "上升",
-        "lon": round(asc_lon_val, 4),
+        "lon": natal_degrees(asc_lon_val),
         "sign": asc_sign_cn,
         "sign_idx": asc_sign_idx,
         "deg": asc_deg,
@@ -117,7 +128,7 @@ def _build_natal_planets_full(data, asc_lon, cusps, fof_lon=None, pos_lon=None):
     result.append({
         "key": "mc",
         "cn": "天顶",
-        "lon": round(mc_lon, 4),
+        "lon": natal_degrees(mc_lon),
         "sign": mc_sign_cn,
         "sign_idx": mc_sign_idx,
         "deg": mc_deg,
@@ -136,7 +147,7 @@ def _build_natal_planets_full(data, asc_lon, cusps, fof_lon=None, pos_lon=None):
         result.append({
             "key": "pars_spiritus",
             "cn": "精神点",
-            "lon": round(pos_lon, 4),
+            "lon": natal_degrees(pos_lon),
             "sign": pos_sign,
             "sign_idx": pos_sign_idx,
             "deg": pos_deg,
@@ -155,7 +166,7 @@ def _build_natal_planets_full(data, asc_lon, cusps, fof_lon=None, pos_lon=None):
         result.append({
             "key": "pars_fortuna",
             "cn": "福点",
-            "lon": round(fof_lon, 4),
+            "lon": natal_degrees(fof_lon),
             "sign": fof_sign,
             "sign_idx": fof_sign_idx,
             "deg": fof_deg,
@@ -183,7 +194,7 @@ def _build_natal_planets_full(data, asc_lon, cusps, fof_lon=None, pos_lon=None):
         result.append({
             "key": dk,
             "cn": SPECIAL_CN.get(dk, dk),
-            "lon": round(lon, 4),
+            "lon": natal_degrees(lon),
             "sign": sign_cn,
             "sign_idx": sign_idx,
             "deg": deg,

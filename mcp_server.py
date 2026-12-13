@@ -117,6 +117,8 @@ mcp = DiscoveryFastMCP(
         "Search for the birthplace, or call resolve_birth_coordinates for WGS84 coordinates. "
         "Use the returned location_id for all chart tools. Follow search next_action: use_location_id proceeds; ask_user requires a choice unless that exact ID was already confirmed. "
         "Never guess a missing time or a daylight-saving fold. "
+        "For a repeated moment, ask only first or second, then retry with the selected candidate’s moment. "
+        "Preserve the birth fold and all other arguments. "
         "When required_fields or clarification is returned, ask the user for those values and retry; "
         "never invent missing minutes or a solar-return location. If no house system is specified, use Placidus and disclose it; preserve any explicit supported choice. Offer a different supported system without blocking calculation. Fixed method rules, including whole-sign annual profections, remain explicit. "
         "Reuse choices already explicitly supplied by the user, without asking again. "
@@ -410,7 +412,7 @@ def search_birthplace(query: str) -> dict:
 
 
 @tool(annotations=READ_ONLY, description="Resolve WGS84 decimal latitude and longitude into a reusable location_id and IANA timezone. Use this when the user gives coordinates instead of a city; then pass location_id to any natal, timing, relationship or chart tool. Daylight-saving offset is calculated later from the birth date and local time.")
-def resolve_birth_coordinates(latitude: float, longitude: float) -> dict:
+def resolve_birth_coordinates(latitude: StrictFloat, longitude: StrictFloat) -> dict:
     from services.location_resolver import LocationResolver, coordinate_location_id
     try:
         location_id = coordinate_location_id(latitude, longitude)
@@ -553,17 +555,18 @@ def calculate_solar_arc(
                               as_of=as_of, fold=fold, wheel_age=wheel_age)
 
 
-@tool(annotations=READ_ONLY, description="Exact transits of Jupiter, Mars, Saturn, Uranus, Neptune and Pluto to the natal chart between from_date and to_date (YYYY-MM-DD, at most 3 years). target_scope: all, axes or points. IMPORTANT: axes include conjunctions (0 degrees) ONLY; other axis aspects are not supported. Points use the listed major aspects. Empty axis events do not mean no other axis aspects. Optional planet: jupiter, mars, saturn, uranus, neptune or pluto. Returns every exact contact in the requested interval, including intermediate retrograde repeats; contact reports the index/total in its contact series. Times are given in UTC and birthplace local time.")
+@tool(annotations=READ_ONLY, description="Exact transits of Jupiter, Mars, Saturn, Uranus, Neptune and Pluto to the natal chart between from_date and to_date (inclusive local dates at the transit place, YYYY-MM-DD, at most 3 years). target_scope: all, axes or points. IMPORTANT: axes include conjunctions (0 degrees) ONLY; other axis aspects are not supported. Points use the listed major aspects. Empty axis events do not mean no other axis aspects. Optional planet: jupiter, mars, saturn, uranus, neptune or pluto. Use target_scope=axes for all Jupiter or Saturn passages across natal angles, including retrograde and repeat crossings omitted from the cycle summary. Returns every exact contact in the requested interval, including intermediate retrograde repeats; contact reports the index/total in its contact series. Times are given in UTC and transit local time.")
 def calculate_transits_to_natal(
     *, year: StrictInt | None = None, month: StrictInt | None = None,
     day: StrictInt | None = None, hour: StrictInt | None = None, minute: StrictInt | None = None,
     location_id: str | None = None, from_date: str | None = None, to_date: str | None = None,
-    target_scope: str = "all", planet: str | None = None, fold: StrictInt | None = None
+    target_scope: str = "all", planet: str | None = None, fold: StrictInt | None = None,
+    transit_location_id: Annotated[str | None, Field(description='Optional confirmed transit place ID. Local transit times and dates default to the birthplace when omitted. Does not change the natal chart.')] = None
 ) -> dict:
     return ext.transit_events_data(year=year, month=month, day=day, hour=hour,
                                    minute=minute, location_id=location_id,
                                    from_date=from_date, to_date=to_date,
-                                   target_scope=target_scope, planet=planet, fold=fold)
+                                   target_scope=target_scope, planet=planet, fold=fold, transit_location_id=transit_location_id)
 
 
 @tool(annotations=READ_ONLY, description="Data-only multi-technique timeline: choose target_year for calendar years OR start_date (YYYY-MM-DD) for 1–3 rolling years from that birthplace-local date, using span_years (default 1) in either mode. Never send both. For future one year, resolve today to an explicit date in the birthplace timezone and pass start_date; do not substitute a calendar year. End is exclusive on the anniversary; Feb 29 clamps to Feb 28. settings.query_range declares actual local/UTC bounds; progressed background and active periods are computed at that start. Includes active Firdaria and Zodiacal Releasing L1/L2 periods; progressed Sun/Moon sign ingresses and planetary hard aspects to natal planets/axes; Jupiter through Pluto major aspects to ten natal planets and conjunctions only to natal axes. aspect_windows reports transit and progression orb intervals, including active intervals without an exact hit; unknown entry/exit boundaries are null with explicit search limits. progressed_context supplies the phase at query start and progressed lunar phase transitions. Exact transit events retain all repeated contacts and series IDs. reading_windows and exact_contacts deduplicate equivalent axis endpoint records while preserving raw indices; window_overlaps explains same-target or direct natal-aspect links with actual interval intersections. concurrent_segments lists simultaneously active windows without inferring shared themes. natal_context supplies both house systems, traditional/modern direct house rulers and existing ten-planet major natal aspects within 6 degrees. reading_layers gives a project-defined background/window/exact-contact order, not importance scores or a Forrest algorithm. Fast transits are not added. Raw resonances retain their separate legacy rule; use the new views for axis-deduplicated reading. Events have UTC/local timestamps; resonances only group matching points across at least two techniques within 30 days, not psychological themes or window overlaps. No predictive interpretations.")
@@ -585,14 +588,15 @@ def calculate_timeline_synthesis(
 def get_transit_snapshot(
     *, year: Annotated[StrictInt | None, Field(description='Birth year in the Gregorian calendar, using local civil time at the confirmed birthplace. Required for calculation; do not guess missing birth data.')] = None, month: Annotated[StrictInt | None, Field(description='Birth month, 1-12, in the birthplace local civil calendar.')] = None,
     day: Annotated[StrictInt | None, Field(description='Birth day of month, valid for the supplied year and month in the birthplace local civil calendar.')] = None, hour: Annotated[StrictInt | None, Field(description='Exact birth hour, 0-23, in birthplace local civil time; do not substitute noon for an unknown time.')] = None, minute: Annotated[StrictInt | None, Field(description='Exact birth minute, 0-59, in birthplace local civil time.')] = None,
-    location_id: Annotated[str | None, Field(description='Confirmed birthplace ID returned by search_birthplace or resolve_birth_coordinates; not a city name. Resolve ambiguous places before calling.')] = None, moment: Annotated[str | None, Field(description='Transit instant in ISO 8601 with timezone offset, for example 2026-10-25T12:00:00+08:00 or a Z suffix. Omit for now. Distinct from the local civil birth date and time.')] = None, fold: Annotated[StrictInt | None, Field(description='For a repeated local time at a DST rollback, ask the user to choose 0 (first occurrence) or 1 (second). Otherwise omit; never guess.')] = None
+    location_id: Annotated[str | None, Field(description='Confirmed birthplace ID returned by search_birthplace or resolve_birth_coordinates; not a city name. Resolve ambiguous places before calling.')] = None, moment: Annotated[str | None, Field(description='ISO transit time, e.g. 2026-04-15T19:00. Without an offset, use the transit place or default birthplace on that date. Z or an explicit offset wins. Omit for now. Distinct from the local civil birth date and time.')] = None, fold: Annotated[StrictInt | None, Field(description='For a repeated local time at a DST rollback, ask the user to choose 0 (first occurrence) or 1 (second). Otherwise omit; never guess.')] = None,
+    transit_location_id: Annotated[str | None, Field(description='Optional confirmed transit place ID. Local transit times and dates default to the birthplace when omitted. Does not change the natal chart.')] = None
 ) -> dict:
     return ext.transit_snapshot_data(year=year, month=month, day=day, hour=hour,
                                      minute=minute, location_id=location_id,
-                                     moment=moment, fold=fold)
+                                     moment=moment, fold=fold, transit_location_id=transit_location_id)
 
 
-@tool(annotations=READ_ONLY, description="Saturn and Jupiter cycles over the natal angles: exact conjunctions with ASC, IC, DSC and MC, Saturn-Jupiter aspects, the quadrant phases of each planet, and the current position in each cycle on as_of (default today). max_age 1-120, default 80.")
+@tool(annotations=READ_ONLY, description="Saturn and Jupiter cycle summary over natal ASC, IC, DSC and MC. Each angle series keeps its first direct crossing. A birth within 10 degrees is a starting marker, not an exact crossing. For every direct and retrograde passage call calculate_transits_to_natal with target_scope=axes and planet=jupiter or saturn. Includes Saturn-Jupiter aspects, the quadrant phases of each planet, and the current position in each cycle on as_of (default today). max_age 1-120, default 80.")
 def calculate_saturn_jupiter_cycles(
     *, year: StrictInt | None = None, month: StrictInt | None = None,
     day: StrictInt | None = None, hour: StrictInt | None = None, minute: StrictInt | None = None,
@@ -608,15 +612,16 @@ def calculate_saturn_jupiter_cycles(
 def calculate_house_ingresses(
     *, year: Annotated[StrictInt | None, Field(description='Exact birth year in the Gregorian local civil calendar; required for calculation, never guessed.')] = None, month: Annotated[StrictInt | None, Field(description='Local civil birth month, 1-12.')] = None,
     day: Annotated[StrictInt | None, Field(description='Local civil birth day, valid for the supplied year and month.')] = None, hour: Annotated[StrictInt | None, Field(description='Exact local civil birth hour, 0-23; do not substitute noon for an unknown time.')] = None, minute: Annotated[StrictInt | None, Field(description='Exact local civil birth minute, 0-59.')] = None,
-    location_id: Annotated[str | None, Field(description='Confirmed birthplace ID from search_birthplace or resolve_birth_coordinates; not a city name.')] = None, planet: Annotated[str | None, Field(description='saturn or jupiter; omit to return both. This tool does not scan other bodies.')] = None, from_date: Annotated[str | None, Field(description='Optional inclusive lower filter, YYYY-MM-DD in UTC. Omit for the start of the birth-to-age-84 result.')] = None,
-    to_date: Annotated[str | None, Field(description='Optional inclusive upper filter, YYYY-MM-DD in UTC; must not precede from_date. Omit for the end of the birth-to-age-84 result.')] = None, fold: Annotated[StrictInt | None, Field(description='For repeated local time during DST rollback, use user-confirmed 0 (first) or 1 (second); otherwise omit.')] = None
+    location_id: Annotated[str | None, Field(description='Confirmed birthplace ID from search_birthplace or resolve_birth_coordinates; not a city name.')] = None, planet: Annotated[str | None, Field(description='saturn or jupiter; omit to return both. This tool does not scan other bodies.')] = None, from_date: Annotated[str | None, Field(description='Optional inclusive lower filter, YYYY-MM-DD at the transit place. Omit for the start of the birth-to-age-84 result.')] = None,
+    to_date: Annotated[str | None, Field(description='Optional inclusive upper filter, YYYY-MM-DD at the transit place. Must not precede from_date. Omit for the end of the birth-to-age-84 result.')] = None, fold: Annotated[StrictInt | None, Field(description='For repeated local time during DST rollback, use user-confirmed 0 (first) or 1 (second); otherwise omit.')] = None,
+    transit_location_id: Annotated[str | None, Field(description='Optional confirmed transit place ID. Local transit times and dates default to the birthplace when omitted. Does not change the natal chart.')] = None
 ) -> dict:
     return ext.house_ingress_data(year=year, month=month, day=day, hour=hour,
                                   minute=minute, location_id=location_id, planet=planet,
-                                  from_date=from_date, to_date=to_date, fold=fold)
+                                  from_date=from_date, to_date=to_date, fold=fold, transit_location_id=transit_location_id)
 
 
-@tool(annotations=READ_ONLY, description='Calculate the secondary progressed Sun-Moon lunation cycle: current and next phase on as_of, eight 45-degree phases, and a timeline through age 100 with progressed positions and transiting Saturn natal-house context. Use for progressed lunar phases; use calculate_secondary_progressions for broader progressed positions and contacts, or get_current_sky for actual sky positions. Requires exact local birth date/time and confirmed birthplace location_id. Missing birth inputs return needs_clarification. Returns calculation data, not life-event predictions.')
+@tool(annotations=READ_ONLY, description='Calculate the secondary progressed Sun-Moon lunation cycle: current and next phase on as_of, eight 45-degree phases, and a 100-year timeline extended to age 120 for late-life queries (as_of must be within ages 0–120) with progressed positions and transiting Saturn natal-house context. Use for progressed lunar phases; use calculate_secondary_progressions for broader progressed positions and contacts, or get_current_sky for actual sky positions. Requires exact local birth date/time and confirmed birthplace location_id. Missing birth inputs return needs_clarification. Returns calculation data, not life-event predictions.')
 def calculate_progressed_lunation(
     *, year: Annotated[StrictInt | None, Field(description='Birth year in the Gregorian calendar, using local civil time at the confirmed birthplace. Required for calculation; do not guess missing birth data.')] = None, month: Annotated[StrictInt | None, Field(description='Birth month, 1-12, in the birthplace local civil calendar.')] = None,
     day: Annotated[StrictInt | None, Field(description='Birth day of month, valid for the supplied year and month in the birthplace local civil calendar.')] = None, hour: Annotated[StrictInt | None, Field(description='Exact birth hour, 0-23, in birthplace local civil time; do not substitute noon for an unknown time.')] = None, minute: Annotated[StrictInt | None, Field(description='Exact birth minute, 0-59, in birthplace local civil time.')] = None,
@@ -821,12 +826,12 @@ def render_relocation_chart(
     return _wheel_result(info, png, "空间重置盘")
 
 
-@tool(annotations=READ_ONLY, description="Sky at one moment, with no birthplace or geographic location required: lunar phase, Moon sign, void-of-course window, lunations/eclipses, retrograde planets, stations and aspects. moment is ISO 8601 with an offset; defaults to now. include=retrograde_planets returns only planets retrograde at that moment and their next direct station; stations_today covers only that Beijing calendar day. This is not a complete annual retrograde calendar. For a yearly request, explain this limit or verify each boundary from actual dated results; do not ask for a city or switch to a house chart merely to get station dates.")
-def get_current_sky(moment: str | None = None) -> dict:
-    return ext.sky_data(moment=moment)
+@tool(annotations=READ_ONLY, description="Sky at one moment, with no birthplace or geographic location required: lunar phase, Moon sign, void-of-course window, lunations/eclipses, retrograde planets, stations and aspects. Defaults to now. For ISO local time supply location_id so the date-specific offset is resolved automatically. Z or an explicit offset needs no location. include=retrograde_planets returns only planets retrograde at that moment and their next direct station; stations_today covers only that Beijing calendar day. This is not a complete annual retrograde calendar. For a yearly request, explain this limit or verify each boundary from actual dated results; do not ask for a city or switch to a house chart merely to get station dates.")
+def get_current_sky(moment: str | None = None, location_id: str | None = None) -> dict:
+    return ext.sky_data(moment=moment, location_id=location_id)
 
 
-@tool(annotations=READ_ONLY, description='Calculate house-ruler dispositor chains for all twelve houses, with traditional and modern tracks, chart ruler and angular/succedent/cadent crosses. Use for house-based rulership paths; use calculate_natal_structure_graph for the wider relationship graph or calculate_classical_factors for dignities. Supply exact local birth date/time, a confirmed birthplace location_id with optional house_system (default placidus). Missing birth prerequisites return needs_clarification; do not infer them. Both rulership tracks are returned regardless of house system. Data only; no psychological interpretation. Supported house systems: placidus, whole_sign, equal, koch, regiomontanus, porphyry, campanus.')
+@tool(annotations=READ_ONLY, description='Calculate house-ruler dispositor chains for all twelve houses, with traditional and modern tracks (identical chains shown once), chart ruler and angular/succedent/cadent crosses. Use for house-based rulership paths; use calculate_natal_structure_graph for the wider relationship graph or calculate_classical_factors for dignities. Supply exact local birth date/time, a confirmed birthplace location_id with optional house_system (default placidus). Missing birth prerequisites return needs_clarification; do not infer them. Both rulership tracks are returned regardless of house system. Data only; no psychological interpretation. Supported house systems: placidus, whole_sign, equal, koch, regiomontanus, porphyry, campanus.')
 def calculate_house_rulers(
     *, year: Annotated[StrictInt | None, Field(description='Birth year in the Gregorian calendar, using local civil time at the confirmed birthplace. Required for calculation; do not guess missing birth data.')] = None, month: Annotated[StrictInt | None, Field(description='Birth month, 1-12, in the birthplace local civil calendar.')] = None,
     day: Annotated[StrictInt | None, Field(description='Birth day of month, valid for the supplied year and month in the birthplace local civil calendar.')] = None, hour: Annotated[StrictInt | None, Field(description='Exact birth hour, 0-23, in birthplace local civil time; do not substitute noon for an unknown time.')] = None, minute: Annotated[StrictInt | None, Field(description='Exact birth minute, 0-59, in birthplace local civil time.')] = None,
@@ -851,7 +856,7 @@ def calculate_zodiacal_releasing_l4(
                                  as_of=as_of, fold=fold)
 
 
-@tool(annotations=READ_ONLY, description="Lifetime transit overview from birth to age 84 in twelve seven-year chapters: how many exact transit hits fall in each chapter, split by planet, by slow or fast group, and by axis or planet target. Use calculate_transits_to_natal for the dated events. This scan takes about half a minute.")
+@tool(annotations=READ_ONLY, description="Lifetime transit overview from birth to age 84 in eleven seven-year chapters and a final eight-year chapter (ages 77–84): how many exact transit hits fall in each chapter, split by planet, by slow or fast group, and by axis or planet target. Use calculate_transits_to_natal for the dated events. This scan takes about half a minute.")
 def calculate_lifetime_transit_summary(
     *, year: StrictInt | None = None, month: StrictInt | None = None,
     day: StrictInt | None = None, hour: StrictInt | None = None, minute: StrictInt | None = None,
@@ -861,20 +866,20 @@ def calculate_lifetime_transit_summary(
                                      minute=minute, location_id=location_id, fold=fold)
 
 
-@tool(annotations=READ_ONLY, description="Planet-to-planet aspects in orb at one moment, each with how long it stays within orb, how much has elapsed and how much remains. An explicit location_id is required because this result includes the Lot of Fortune and Lot of Spirit. moment is ISO 8601 with a timezone offset; defaults to now.")
+@tool(annotations=READ_ONLY, description="Planet-to-planet aspects in orb at one moment, each with how long it stays within orb, how much has elapsed and how much remains. An explicit location_id is required because this result includes the Lot of Fortune and Lot of Spirit. Use ISO local time at location_id. An explicit offset or Z takes priority. Defaults to now.")
 def calculate_aspect_windows(moment: str | None = None,
                              location_id: str | None = None) -> dict:
     return ext.aspect_window_data(moment=moment, location_id=location_id)
 
 
-@tool(annotations=READ_ONLY, description="A full chart cast for any moment and place rather than for a birth: planets, selected-system houses, axes, aspects, aspect patterns, lunar phase and planetary motion including retrograde shadow periods. moment is ISO 8601 with a timezone offset; defaults to now.")
+@tool(annotations=READ_ONLY, description="A full chart cast for any moment and place rather than for a birth: planets, selected-system houses, axes, aspects, aspect patterns, lunar phase and planetary motion including retrograde shadow periods. Use ISO local time at location_id. An explicit offset or Z takes priority. Chart positions use the local minute, motion uses the full instant. Defaults to now.")
 def calculate_sky_chart(moment: str | None = None,
                         location_id: str | None = None, house_system: GenericHouseSystem = "placidus") -> dict:
     return ext.sky_chart_data(moment=moment, location_id=location_id, house_system=house_system)
 
 
 @tool(annotations=READ_ONLY, meta=WHEEL_META, description='Render a 720px PNG tropical wheel in the selected house system for one moment and selected place, with chart positions calculated to minute precision. No birth data is needed. Use calculate_sky_chart for structured chart data, get_current_sky for sky positions without local houses, or render_transit_biwheel to compare the sky with a natal chart. Requires confirmed location_id; moment defaults to now. Returns an inline MCP PNG after calculating and validating its source; no prior calculation call is required. stdio has no public image URL and the client must support image content. Missing inputs return needs_clarification without an image; invalid inputs or unavailable rendering return an error without an image.')
-def render_sky_chart(moment: Annotated[str | None, Field(description='Chart instant in ISO 8601 with timezone offset, for example 2026-10-25T12:00:00+08:00 or a Z suffix. Omit for now; chart calculation uses local time truncated to the minute.')] = None,
+def render_sky_chart(moment: Annotated[str | None, Field(description='ISO time in the selected place on that date. Z or an explicit offset wins. Omit for now; chart calculation uses local time truncated to the minute.')] = None,
                      location_id: Annotated[str | None, Field(description='Required confirmed chart-place ID from search_birthplace or resolve_birth_coordinates, not a city name. Supplies coordinates and timezone for the selected houses; need not be a birthplace.')] = None, house_system: GenericHouseSystem = "placidus") -> CallToolResult:
     info, png = ext.render_sky_chart_png(moment=moment, location_id=location_id, house_system=house_system)
     return _wheel_result(info, png, "天象盘")
@@ -884,11 +889,12 @@ def render_sky_chart(moment: Annotated[str | None, Field(description='Chart inst
 def render_transit_biwheel(
     *, year: Annotated[StrictInt | None, Field(description='Birth year in the Gregorian calendar, using local civil time at the confirmed birthplace. Required for calculation; do not guess missing birth data.')] = None, month: Annotated[StrictInt | None, Field(description='Birth month, 1-12, in the birthplace local civil calendar.')] = None,
     day: Annotated[StrictInt | None, Field(description='Birth day of month, valid for the supplied year and month in the birthplace local civil calendar.')] = None, hour: Annotated[StrictInt | None, Field(description='Exact birth hour, 0-23, in birthplace local civil time; do not substitute noon for an unknown time.')] = None, minute: Annotated[StrictInt | None, Field(description='Exact birth minute, 0-59, in birthplace local civil time.')] = None,
-    location_id: Annotated[str | None, Field(description='Confirmed birthplace ID returned by search_birthplace or resolve_birth_coordinates; not a city name. Resolve ambiguous places before calling.')] = None, moment: Annotated[str | None, Field(description='Transit instant in ISO 8601 with timezone offset, for example 2026-10-25T12:00:00+08:00 or a Z suffix. Omit for now. Distinct from the local civil birth date and time.')] = None, fold: Annotated[StrictInt | None, Field(description='For a repeated local time at a DST rollback, ask the user to choose 0 (first occurrence) or 1 (second). Otherwise omit; never guess.')] = None
+    location_id: Annotated[str | None, Field(description='Confirmed birthplace ID returned by search_birthplace or resolve_birth_coordinates; not a city name. Resolve ambiguous places before calling.')] = None, moment: Annotated[str | None, Field(description='ISO transit time, e.g. 2026-04-15T19:00. Without an offset, use the transit place or default birthplace on that date. Z or an explicit offset wins. Omit for now. Distinct from the local civil birth date and time.')] = None, fold: Annotated[StrictInt | None, Field(description='For a repeated local time at a DST rollback, ask the user to choose 0 (first occurrence) or 1 (second). Otherwise omit; never guess.')] = None,
+    transit_location_id: Annotated[str | None, Field(description='Optional confirmed transit place ID. Local transit times and dates default to the birthplace when omitted. Does not change the natal chart.')] = None
 ) -> CallToolResult:
     info, png = ext.render_transit_biwheel_png(
         year=year, month=month, day=day, hour=hour, minute=minute,
-        location_id=location_id, moment=moment, fold=fold)
+        location_id=location_id, moment=moment, fold=fold, transit_location_id=transit_location_id)
     return _wheel_result(info, png, "行运双盘")
 
 

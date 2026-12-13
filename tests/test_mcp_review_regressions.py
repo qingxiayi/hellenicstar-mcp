@@ -52,6 +52,9 @@ def test_middle_ingress_and_lifetime():
     assert (e["left_house"], e["entered_house"], e["contact"]) == (1, 12, "2/3")
     assert e["duration_days"] > 0
     summary = call(m.calculate_lifetime_transit_summary, **P)
+    assert [c["years"] for c in summary["chapters"]] == [7] * 11 + [8]
+    counts = summary["counts"]
+    assert counts["slow"] + counts["fast"] == counts["axes"] + counts["points"] == 8421
     assert summary["total_events"] == 8421
     assert summary["chapters"][0]["total"] == 701
     assert summary["total_events"] == sum(c["total"] for c in summary["chapters"])

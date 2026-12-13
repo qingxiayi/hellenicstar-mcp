@@ -4,9 +4,9 @@ from pathlib import Path
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parent
-VERSION = "0.1.3"
+VERSION = "0.1.6"
 WHEEL = f"vendor/hellenicstar_core-{VERSION}-py3-none-any.whl"
-SHA256 = "d8958aba9bbfc01be3d01ba0b88ba442a0d8985c1c9ef41fcf64bec827e6574a"
+SHA256 = "1f29a060702da3b4576239a339b068869af7476cd725344a2d51e6912ba7650e"
 
 
 def checked_wheel(root=ROOT):

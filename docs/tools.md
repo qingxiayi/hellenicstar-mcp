@@ -1,14 +1,31 @@
 # MCP tools
 
-本命盘与天象盘用 `applying_dynamic` 判断入出相，保留 `applying` 供旧客户端使用。古典评分可用 `planets` 过滤行星详情。时刻参数仍须显式提供时区，例如 `2026-04-15T11:21:33.75Z` 等同于 `2026-04-15T19:21:33.750000+08:00`。本地日期参数沿用原格式。
+本命盘与天象盘用 `applying_dynamic` 判断入出相，保留 `applying` 供旧客户端使用。古典评分可用 `planets` 过滤行星详情。
 
 ## 计算与传参
 
+- 本命盘相位方向使用 `aspects[].applying_dynamic`。同地前瞻 86.4 秒，容许度减小为入相，增大为出相，变化不足时返回 `null`。四轴和福点、精神点也随时间移动。`settings.aspect_direction_field` 指向这一字段。旧 `applying` 供历史客户端兼容。
+- `calculation_envelope.versions.calculation_core` 标明计算包版本。发布前在项目根目录运行 `python core_release.py --installed`，核对安装内容与发行包是否相同。
 - 全部工具统一采用平均交点，返回的 `calculation_envelope.lunar_node_policy` 为 `mean`。本命相位和日返的旧字段 `true_*_lunar_node` 保留兼容。相位扫描请用 `north_node` 和 `south_node`，明确请求真交点会返回输入错误。
 - 行运精确明细、生涯计数和木土过宫均保留逆行中间命中。过宫的 `duration_days` 计算到下一次过宫。土木周期的 `basis=birth_within_10_degrees` 是出生容许度起点，`exact_crossing` 才表示实际过点。
 - 次限数据和图必须指定 `age` 或 `as_of` 其中一项。黄道释放第四级可直接使用第三级的 `start` 和 `sign_key` 或中文 `sign`。
 - 组合盘宫头无效时保留比较盘与可计算的相位，`composite_house_status` 说明原因，组合落宫和宫头为空，组合图不可用。
 - 普通时刻省略 `fold` 或传 0。夏令时重复时刻请先确认是哪一次。出生时刻缺少文件星历时会报错。
+
+## 土木周期和逐次过轴
+
+- 查看长期周期或全景图，用 `calculate_saturn_jupiter_cycles` 或 `render_saturn_jupiter_cycles`。同一轮经过同一轴点以首次顺行为主日期。出生时已在轴点 10° 内时，出生起点可能占用该轮节点，不能当成精确过轴。上一节点和下一节点按真实时间与 `as_of` 当日 UTC 正午比较。表格把未满一岁归在 0 岁，图按实际年龄定位。
+- 查看每一次精确经过，用 `calculate_transits_to_natal`，指定 `target_scope="axes"`、`planet="jupiter"` 或 `"saturn"` 和起止日期，每次至多三年。`contact` 表示同组中的次数，`direction` 区分顺行和逆行。指定行运地点会改变当地显示时间，对齐日期时请用同一时区。重复经过不会重开周期。
+- 查看两颗行运星彼此的全部精确相位，用 `scan_planetary_aspects`，指定 `jupiter`、`saturn` 和角度。此查询不使用本命轴点。
+
+## 读数和边界
+
+- `verify_natal_claims` 识别 `north_node`、`mean_north_node`、`mean_north_lunar_node`、平均北交点及对应的南交点名称。明确的真交点断言返回 `unverified`。核验兼容旧表的原始字段时，使用 `verify_calculation_claims` 按字段路径核对。
+- `calculate_progressed_lunation` 以 `as_of` 的 UTC 正午为准，接受出生后 0–120 岁。通常返回 100 年时间线，需要时延长至 120 岁。超过上限的下一阶段留空。
+- `calculate_solar_arc` 的 `settings.reference_date` 为参考日期。`wheel_date` 在指定年龄或采用年龄上限、下限时，按该年龄与出生时间换算。
+- `calculate_lifetime_transit_summary` 前十一章各七年，最后一章覆盖 77–84 岁。总次数见 `total_events`，分组次数见 `counts`，各章年数与次数见 `chapters`。旧 `totals_by_*` 字段保留类别定义。
+- `calculate_sky_chart` 的盘面使用当地整分钟，运动状态使用原始时刻。以 `chart_moment` 和 `motion_moment` 为准。相位窗口中，实际越出容许度早于日夜切换时，取真实越界时刻。
+- 组合盘精确对冲的点若有两个中点，列在 `composite_chart.midpoint_candidates`，不自动选其中一个。宫主链两轨完全相同时合并显示。
 
 ## 按任务选择 / Choose by task
 
@@ -26,7 +43,9 @@
 | 黄道释放 / Zodiacal releasing | `calculate_zodiacal_releasing` | — |
 | 琼斯分布格局 / Jones distribution | `calculate_classical_factors` includes Jones | `render_jones_pattern` |
 
-`moment` 是带时区的时刻；`as_of` 是 YYYY-MM-DD 参考日期，以上相关工具按 UTC 中午评估。出生年月日时分使用出生地民用时间，不能把行运时刻填进出生字段。天象盘的地点是观察地点，不要求是出生地。精确行运工具的四轴事件只支持合相，不能把空结果解释为没有其他四轴相位。
+行运时刻 `moment` 可以直接填当地日期和时间，例如 `2026-07-01T12:00`。天象盘与相位窗口按 `location_id` 解析。流年双盘、行运快照、精确行运和过宫按 `transit_location_id` 解析，省略时按出生地。按行运日期查历史时区和夏令时。日期范围的两端均包含当地当天。用 Z 或明确偏移指定的时刻保持不变。回拨重叠时工具返回两个候选。用户只需确认第一次或第二次，客户端用相应的 `candidates[].moment` 重试并保留出生参数。前拨跳过的时间需改选。按日期查询自动覆盖当天的所有实际时刻。没有地点的 `get_current_sky` 仍可用带偏移的时间或省略时刻取现在。
+
+`as_of` 是 YYYY-MM-DD 参考日期，以上相关工具按 UTC 中午评估。出生年月日时分使用出生地民用时间，不能把行运时刻填进出生字段。天象盘的地点是观察地点，不要求是出生地。精确行运工具的四轴事件只支持合相，不能把空结果解释为没有其他四轴相位。
 
 Render tools calculate and validate their own source; a preceding data call is unnecessary solely to draw the image. Choose data tools when structured fields are needed. Image display requires a client supporting MCP image content. For a broader task, start with `recommend_workflow` and follow `get_agent_protocol`.
 

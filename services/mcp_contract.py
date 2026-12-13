@@ -16,7 +16,8 @@ _PROMPTS = {
     "lot": "请选择福点（fortune）或精神点（spirit）。",
     "parent_start": "请从已有黄道释放结果选择第三级周期，并传入其 start。",
     "parent_sign": "请传入所选第三级周期的 sign_key 或中文 sign，不要猜测。",
-    "fold": "该当地时间出现两次，请让用户从 candidates 中选择对应的 UTC 偏移，再传入 fold。",
+    "fold": "出生时间出现两次，请用户选择第一次或第二次，再传入对应候选的 fold。",
+    "moment": "请用户选择第一次或第二次。仅将 moment 替换为选中候选的 moment，保留其他参数。",
     "relocation_location_id": "请确认空间重置的目标迁居地 location_id。",
 }
 
@@ -44,8 +45,10 @@ def clarification(fields, *, prompt=None, status="needs_clarification", candidat
 
 
 class ClarificationRequired(ValueError):
-    def __init__(self, fields, prompt=None, house_systems=None):
-        self.response = clarification(fields, prompt=prompt, house_systems=house_systems)
+    def __init__(self, fields, prompt=None, house_systems=None, *,
+                 status="needs_clarification", candidates=None):
+        self.response = clarification(fields, prompt=prompt, house_systems=house_systems,
+                                      status=status, candidates=candidates)
         super().__init__(self.response["error"])
 
 

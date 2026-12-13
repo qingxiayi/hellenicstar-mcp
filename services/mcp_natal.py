@@ -334,7 +334,7 @@ def calculate_classical_data(*, year: int, month: int, day: int, hour: int,
         dignities_detail.append({
             "planet": pk,
             "planet_zh": p["cn"],
-            "longitude": round(lon, 4),
+            "longitude": lon,
             "sign": p["sign"],
             "essential_dignities": ed,
             "accidental_status": accidental,

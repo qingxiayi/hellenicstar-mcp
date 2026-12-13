@@ -25,6 +25,8 @@ from __future__ import annotations
 
 from typing import Dict, Iterable, List, Mapping, Optional
 
+from .natal_tables import natal_degrees
+
 
 SIGN_KEYS = ("Ari", "Tau", "Gem", "Can", "Leo", "Vir", "Lib", "Sco", "Sag", "Cap", "Aqu", "Pis")
 SIGN_ZH = {
@@ -87,7 +89,7 @@ def _planet_node(planet_key: str, planets: Mapping[str, Mapping], asc_lon: float
     return {
         "planet": planet_key,
         "planet_zh": PLANET_ZH[planet_key],
-        "longitude": round(longitude, 4),
+        "longitude": natal_degrees(longitude),
         "sign": sign_key,
         "sign_zh": SIGN_ZH.get(sign_key, sign_key),
         "house_p": int(raw.get("house", 0) or 0),
@@ -172,7 +174,7 @@ def _house_row(
             tracks.append(track)
     return {
         "house": house,
-        "cusp_lon": round(float(cusp_lon) % 360, 4),
+        "cusp_lon": natal_degrees(float(cusp_lon)),
         "sign": sign_key,
         "sign_zh": SIGN_ZH[sign_key],
         "cross": cross_id,

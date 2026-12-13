@@ -507,7 +507,7 @@ def _build_summary(full, token):
         "fof_lon": full.get("fof_lon"),
         "pos_lon": full.get("pos_lon"),
         # 行星完整数据（用于前端渲染星图）
-        "natal_planets_full": _build_natal_planets_full(data, asc_lon, cusps, full.get("fof_lon"), full.get("pos_lon")),
+        "natal_planets_full": _natal_planets,
         # SVG 渲染原始数据（前端缓存，POST 回服务端换 SVG，无需服务端缓存）
         "svg_data": _extract_svg_data(full),
         "planet_scores": {

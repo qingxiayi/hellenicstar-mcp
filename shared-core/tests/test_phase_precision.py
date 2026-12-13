@@ -37,3 +37,37 @@ def test_paris_transition_close_to_midnight():
     assert t.astimezone(zone).strftime("%Y-%m-%d %H:%M:%S") == "1996-07-23 23:32:35"
     report = phase.build_report(PARIS, transition["civil_jd"], list(range(0, 360, 30)), {}, tz=zone)
     assert report["phase"]["phase_num"] == report["current_phase_transition"]["phase_num"] == 8
+
+
+def report_at(as_of, **options):
+    return phase.build_report(PARIS, as_of, list(range(0, 360, 30)), {},
+                              tz=ZoneInfo("Europe/Paris"), **options)
+
+
+@pytest.mark.parametrize("age", [-0.00001, phase.MAX_SUPPORTED_AGE + 0.00001])
+def test_reject_out_of_range_before_rounding(age):
+    with pytest.raises(ValueError, match="次限月相"):
+        report_at(PARIS + age * phase.TROPICAL_YEAR_DAYS)
+
+
+def test_late_report_reads_the_actual_phase_but_respects_table_limit():
+    jd = datetime(2098, 1, 1, 12, tzinfo=timezone.utc).timestamp() / 86400 + 2440587.5
+    limited = report_at(jd, max_age=10)
+    assert all(t["age"] <= 10 for t in limited["timeline"])
+    start = limited["current_phase_transition"]
+    assert start["date"] == "2095-03-16"
+    assert start["phase_name"] == limited["phase"]["phase_name"] == "上弦月"
+    assert start["saturn"] == limited["saturn"]
+    assert start["civil_jd"] <= jd < limited["next_phase"]["civil_jd"]
+    extended = report_at(jd, extend_timeline=True)
+    assert start in extended["timeline"] and limited["next_phase"] in extended["timeline"]
+    assert extended["current_phase_transition"] == start
+
+
+def test_supported_endpoints_and_ordinary_report():
+    assert report_at(PARIS)["current_phase_transition"] is None
+    last = report_at(PARIS + phase.MAX_SUPPORTED_AGE * phase.TROPICAL_YEAR_DAYS)
+    assert last["next_phase"] is None
+    assert last["phase"]["phase_num"] == last["current_phase_transition"]["phase_num"]
+    now = PARIS + 35 * phase.TROPICAL_YEAR_DAYS
+    assert report_at(now) == report_at(now, extend_timeline=True)

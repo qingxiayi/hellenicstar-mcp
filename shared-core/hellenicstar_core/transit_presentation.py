@@ -93,9 +93,10 @@ def _build_phases(events, phase_names: Optional[Dict[str, str]] = None) -> List[
     return phases
 
 
-def _current_phase_index(phases: List[Dict], current_age: float) -> Optional[int]:
-    for idx, p in enumerate(phases):
-        if p["start_age"] <= current_age < p["end_age"]:
+def _current_phase_index(events, as_of_jd: float) -> Optional[int]:
+    # 年龄有首年归零和小数舍入，阶段切换按相邻两次合轴的真实时刻判定。
+    for idx, (start, end) in enumerate(zip(events, events[1:])):
+        if start.exact_jd <= as_of_jd < end.exact_jd:
             return idx
     return None
 
@@ -154,21 +155,21 @@ def build_presentation(engine_events: Dict[str, List], birth_jd: float,
     }
 
     _attach_current(result, saturn_events, jupiter_events, aspects,
-                    saturn_phases, jupiter_phases, birth_jd, as_of_jd, max_age)
+                    birth_jd, as_of_jd, max_age)
     return result
 
 
 def _attach_current(result, saturn_events, jupiter_events, aspects,
-                    saturn_phases, jupiter_phases, birth_jd, as_of_jd, max_age):
+                    birth_jd, as_of_jd, max_age):
     if as_of_jd is not None:
         current_age = (as_of_jd - birth_jd) / _DAYS_PER_YEAR
         all_nodes = sorted(saturn_events + jupiter_events + aspects,
-                           key=lambda e: e.age_years)
+                           key=lambda e: e.exact_jd)
         prev_node = None
         next_node = None
         future = []
         for e in all_nodes:
-            if e.age_years <= current_age:
+            if e.exact_jd <= as_of_jd:
                 prev_node = e
             else:
                 if next_node is None:
@@ -177,9 +178,9 @@ def _attach_current(result, saturn_events, jupiter_events, aspects,
                     future.append(e)
         result["current"] = {
             "as_of_age": round(current_age, 3),
-            "in_range": 0.0 <= current_age <= max_age,
-            "saturn_phase_index": _current_phase_index(saturn_phases, current_age),
-            "jupiter_phase_index": _current_phase_index(jupiter_phases, current_age),
+            "in_range": birth_jd <= as_of_jd <= birth_jd + max_age * _DAYS_PER_YEAR,
+            "saturn_phase_index": _current_phase_index(saturn_events, as_of_jd),
+            "jupiter_phase_index": _current_phase_index(jupiter_events, as_of_jd),
             "previous_node": _node_summary(prev_node) if prev_node else None,
             "next_node": _node_summary(next_node) if next_node else None,
             "upcoming_nodes": [_node_summary(e) for e in future],
