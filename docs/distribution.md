@@ -1,6 +1,6 @@
 # Distribution and platform builds
 
-The current source release is [v0.1.18](https://github.com/qingxiayi/hellenicstar-mcp/releases/tag/v0.1.18) (2026-12-13). It bundles the verified calculation core 0.1.3 and its source. See the [release notes](release-status.md).
+The [v0.1.19 source release](https://github.com/qingxiayi/hellenicstar-mcp/releases/tag/v0.1.19) (2026-12-13) bundles calculation core 0.1.6 and its source. See the [release notes](release-status.md) for the deployed revision and verification.
 
 The previous [v0.1.14 verification](validation/house-systems-release-2026-11-16.md) covers the maintainer HTTPS service and Glama on 2026-11-16.
 Awesome MCP Servers PR #16607 is still open; Smithery is not a confirmed

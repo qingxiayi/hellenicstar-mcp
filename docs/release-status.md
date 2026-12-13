@@ -8,6 +8,8 @@
 - 修复本命点位换座进位、日夜交界附近的相位窗口、次限月相超出表格后仍引用旧换相日期等问题。完善平均交点核验、太阳弧参考日期、终身行运分章计数和组合盘中点说明。
 - 源码包附带共享包源码、验证用例与固定安装包。升级后运行 python core_release.py --installed 核验本地安装。
 
+[v0.1.19 发行包](https://github.com/qingxiayi/hellenicstar-mcp/releases/tag/v0.1.19)和官网 HTTPS 服务使用[提交 7f6ec45](https://github.com/qingxiayi/hellenicstar-mcp/commit/7f6ec45d1a12132c1b03e501f55bc33ec34775b4)。部署目录的 439 个发行文件已与清单逐项核对。[Ubuntu 和 macOS 测试](https://github.com/qingxiayi/hellenicstar-mcp/actions/runs/49085734423)均通过。上线后对官网逐项调用 48 个工具，均返回成功和共享计算包 0.1.6。12 张图片的下载结果与内嵌 PNG 逐字节一致。Glama 使用单独的构建和发布流程。
+
 # GitHub 源码发行 v0.1.18 · 2026-12-13
 
 本版使用 hellenicstar-core 0.1.3。位置和宫位使用 Swiss Ephemeris 3.00.01，交点采用平均月交点，保留原有 48 个工具。
