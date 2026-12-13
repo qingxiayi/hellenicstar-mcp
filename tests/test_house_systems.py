@@ -4,7 +4,7 @@ from copy import deepcopy
 import math
 
 import pytest
-import swisseph as swe
+import swisseph3 as swe
 
 from services.house_systems import HOUSE_SYSTEMS, calculate_houses, house_of, houses_at_armc
 from services.mcp_natal import calculate_natal_data, calculate_classical_data, calculate_time_lord_data
@@ -21,7 +21,8 @@ SYSTEMS = tuple(HOUSE_SYSTEMS)
 def test_frames_match_swiss_and_every_cusp_has_half_open_ownership(system, lat, lon):
     jd = swe.julday(1990, 4, 15, 16)
     frame = calculate_houses(jd, lat, lon, system)
-    cusps, axes = swe.houses(jd, lat, lon, HOUSE_SYSTEMS[system].code)
+    raw_cusps, axes = swe.houses(jd, lat, lon, HOUSE_SYSTEMS[system].code)
+    cusps = raw_cusps[1:]  # Native SE3 reserves index 0. Compare all 12 cusps exactly.
     assert frame.cusps == cusps
     assert frame.ascmc == axes
     for i, cusp in enumerate(cusps):
