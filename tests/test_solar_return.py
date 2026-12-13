@@ -25,7 +25,8 @@ apply_ephe_path()
 def _natal_sun(y, mo, d, h, mi, tz_offset):
     ut = h + mi / 60 - tz_offset
     jd = swe.julday(y, mo, d, ut)
-    return swe.calc_ut(jd, swe.SUN, swe.FLG_SWIEPH)[0][0]
+    import swisseph3
+    return swisseph3.calc_ut(jd, swe.SUN, swe.FLG_SWIEPH)[0][0]
 
 
 def test_emma_watson_2026_london():

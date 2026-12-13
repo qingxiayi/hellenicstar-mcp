@@ -17,7 +17,7 @@ import time
 from datetime import datetime, timezone
 from functools import lru_cache
 
-import swisseph as swe
+from services import swiss as swe
 
 from services import transit_patterns
 from services import transit_utils as transit_engine
@@ -310,7 +310,7 @@ def moon_phase(
     return {
         "phase_num": phase_idx + 1,
         "phase_name": PHASE_NAMES[phase_idx],
-        "angle_diff": round(diff, 2),
+        "angle_diff": round(diff, 2) % 360,
         "illumination_pct": round(illumination_pct, 2),
         "illumination_source": illumination_source,
         "cycle_progress_pct": round(diff / 360.0 * 100.0, 1),

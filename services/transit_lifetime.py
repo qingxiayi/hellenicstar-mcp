@@ -16,7 +16,7 @@ import swisseph as swe
 from services import transit_natal, transit_utils
 
 
-COMPUTE_VERSION = "transit-lifetime-1"
+COMPUTE_VERSION = "transit-lifetime-2"
 HOUSE_SYSTEM = "placidus"
 MAX_AGE_INCLUSIVE = 84
 END_AGE_EXCLUSIVE = 85
@@ -240,8 +240,8 @@ def _summary_key(snapshot) -> tuple:
     )
 
 
-def compute_lifetime_summary(snapshot) -> dict:
-    key = _summary_key(snapshot)
+def compute_lifetime_summary(snapshot, *, collapse_series=True) -> dict:
+    key = (_summary_key(snapshot), collapse_series)
     with _SUMMARY_LOCK:
         cached = _SUMMARY_CACHE.get(key)
         if cached is not None:
@@ -253,7 +253,7 @@ def compute_lifetime_summary(snapshot) -> dict:
     chapters = lifetime_chapters(snapshot)
     result = transit_natal.compute_filtered_events(
         snapshot, chapters[0]["from_jd"], chapters[-1]["to_jd"], max_days=None,
-        round_event_jd=False,  # Assign chapters before any display rounding.
+        collapse_series=collapse_series, round_event_jd=False,  # Assign chapters before any display rounding.
     )
     rows = result["events"]
     summaries = []
@@ -408,8 +408,9 @@ def _collapse_ingress_rings(rows: list[dict]) -> list[dict]:
     return kept
 
 
-def compute_house_ingresses(snapshot, *, planet: str | None = None, house: int | None = None) -> dict:
-    """土星/木星跨越固定本命宫头后的进入区间，仅使用 Placidus 宫头。"""
+def compute_house_ingresses(snapshot, *, planet: str | None = None, house: int | None = None,
+                            collapse_series=True) -> dict:
+    """土星/木星跨越固定本命宫头后的进入区间，MCP 需要保留全部过宫记录。"""
     if planet and planet not in HOUSE_BODIES:
         raise ValueError("过宫时间表只支持土星或木星")
     if house is not None and not 1 <= int(house) <= 12:
@@ -465,7 +466,8 @@ def compute_house_ingresses(snapshot, *, planet: str | None = None, house: int |
     # 与相位事件相同：先在扩展窗内建立完整逆行接触环，再裁寿限输出，避免出生
     # 或85岁边界把“第2/3次”错误显示成“第1/1次”。
     _assign_ingress_series(all_rows)
-    all_rows = _collapse_ingress_rings(all_rows)
+    if collapse_series:
+        all_rows = _collapse_ingress_rings(all_rows)
     filtered = []
     for row in all_rows:
         if not lo_jd <= row["exact_jd"] < hi_jd:

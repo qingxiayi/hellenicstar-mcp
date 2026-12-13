@@ -11,7 +11,7 @@ import swisseph as swe
 
 from services import transit_utils
 
-COMPUTE_VERSION = "transit-natal-2"
+COMPUTE_VERSION = "transit-natal-3"
 
 TRANSIT_GROUPS = {
     "slow": ("saturn", "uranus", "neptune", "pluto"),
@@ -269,10 +269,8 @@ def _assign_contact_series(rows: list[dict]) -> None:
 
 
 def collapse_contact_rings(rows: list[dict]) -> list[dict]:
-    """逆行接触环只保留第一次与最后一次，丢弃中间的反复拉扯。
+    """可选的首末展示模式，MCP 逐次明细、摘要和过宫均不启用。
 
-    这是本模块（流年双盘 / 终身相位 / 土木过宫）的统一产品口径：一个逆行环
-    真正要记录的是它何时开始、何时结束，中间那些来回接触不单独成行。
     调用方必须在 ``_assign_contact_series`` 之后、裁切请求时间窗之前调用，
     否则窗口边界会把真正的末次截掉，把中间接触误当成环的终点。
 
@@ -304,6 +302,41 @@ def collapse_contact_rings(rows: list[dict]) -> list[dict]:
     return kept
 
 
+def _complete_series_start(body_id, hits, natal, scan_lo, lo, hi):
+    """Follow each in-range contact back to a gap longer than the grouping span.
+
+    A 365-day cluster is anchored on its first hit. Earlier hits can shift that
+    anchor repeatedly, even when they fall outside the initial one-year margin.
+    """
+    pending = {(point, angle) for jd, point, angle in hits if lo <= jd < hi}
+    boundary = scan_lo
+    while pending:
+        grouped = {}
+        for t, p, a in hits:
+            if (p, a) in pending and t < hi:
+                grouped.setdefault((p, a), []).append(t)
+        needed = set()
+        for key, times in grouped.items():
+            prev = boundary
+            for t in sorted(times):
+                if t - prev > SERIES_WINDOW_DAYS:
+                    break
+                if t >= lo:
+                    needed.add(key)
+                    break
+                prev = t
+        if not needed:
+            break
+        start = boundary - SERIES_WINDOW_DAYS
+        earlier = transit_utils.all_exact_to_fixed_in_window(
+            body_id, {p: natal[p] for p, _ in needed}, sorted({a for _, a in needed}),
+            start, boundary)
+        extra = [(t, p, a) for t, p, a in earlier if start <= t < boundary and (p, a) in needed]
+        hits.extend(extra)
+        pending = {(p, a) for _, p, a in extra}
+        boundary = start
+
+
 def compute_filtered_events(
     snapshot,
     lo_jd: float,
@@ -319,7 +352,7 @@ def compute_filtered_events(
     """按触发星、本命目标和相位筛选精确事件。
 
     终身接口只把一个年龄章节交给本函数；摘要允许 ``max_days=None`` 扫描完整
-    生命框架。扫描仍向两端各扩一年，以保证章节边缘接触的第几次/共几次正确。
+    生命框架。先向两端各扩一年，逐次查询还会追溯可能跨越左边界的接触链。
     ``collapse_series=False`` 仅供需要逐次精确触点的调用方使用；默认保持
     逆行接触环首末两次的既有展示口径。
     """
@@ -356,6 +389,8 @@ def compute_filtered_events(
         hits += transit_utils.all_exact_to_fixed_in_window(
             body_id, axes, (0.0,), scan_lo, scan_hi,
         )
+        if not collapse_series:
+            _complete_series_start(body_id, hits, natal, scan_lo, lo_jd, hi_jd)
         for exact_jd, point, directed_angle in hits:
             angle = _canonical_angle(directed_angle)
             _longitude, speed = transit_utils.body_position(body_id, exact_jd)

@@ -90,10 +90,8 @@ def normalize_arguments(args, *, tool=None):
         args['house_system'] = 'placidus'
     if 'moment' in args and args['moment'] in (None,''):
         args['moment']=now.isoformat(timespec='seconds')
-    age_only_secondary = (tool in {'calculate_secondary_progressions',
-                                   'render_secondary_progressions_chart'}
-                          and args.get('age') is not None)
-    if 'as_of' in args and args['as_of'] in (None,'') and not age_only_secondary:
+    secondary = tool in {'calculate_secondary_progressions', 'render_secondary_progressions_chart'}
+    if 'as_of' in args and args['as_of'] in (None,'') and not secondary:
         args['as_of']=now.date().isoformat()
     return args
 

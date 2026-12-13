@@ -79,11 +79,11 @@ def test_identical_uncached_renders_both_publish_complete_images(tmp_path, monke
 
     first, second = asyncio.run(render_twice())
     assert first.structuredContent["status"] == second.structuredContent["status"] == "ok"
-    assert first.structuredContent["image_url"] == second.structuredContent["image_url"]
+    assert first.structuredContent["image_url"] != second.structuredContent["image_url"]
     files = list(tmp_path.iterdir())
-    assert len(files) == 1 and files[0].suffix == ".png"
-    stored = files[0].read_bytes()
+    assert len(files) == 2 and all(f.suffix == ".png" for f in files)
     for result in (first, second):
+        stored = (tmp_path / Path(result.structuredContent["image_url"]).name).read_bytes()
         inline = next(item for item in result.content if item.type == "image")
         assert stored == base64.b64decode(inline.data)
     assert stored.startswith(b"\x89PNG\r\n\x1a\n")

@@ -343,7 +343,7 @@ def build_structure_graph(source):
 def _house_independent_source(context, reason, include_supplementary=False):
     """Calculate ten planets at the resolved UTC instant; leave houses absent."""
     from types import SimpleNamespace
-    import swisseph as swe
+    from services import swiss as swe
     from engine.natal_chart import NatalChartCalculator
     from services.classical_engine import SIGN_NAMES_ZH
     from services.ephemeris_guard import apply_ephe_path, EphemerisModeError
@@ -368,14 +368,14 @@ def _house_independent_source(context, reason, include_supplementary=False):
         if key == "sun":
             sun_values = values
     if include_supplementary:
-        values, flags = swe.calc_ut(jd, swe.TRUE_NODE, swe.FLG_SWIEPH | swe.FLG_SPEED)
+        values, flags = swe.calc_ut(jd, swe.MEAN_NODE, swe.FLG_SWIEPH | swe.FLG_SPEED)
         if not flags & swe.FLG_SWIEPH:
-            raise EphemerisModeError('true_node: Swiss file ephemeris required')
+            raise EphemerisModeError('mean_node: Swiss file ephemeris required')
         for key, name, offset in (('north_node','北交点',0),('south_node','南交点',180)):
             lon=(values[0]+offset)%360; idx=int(lon//30)
             planets.append(dict(key=key,cn=name,lon=lon,sign=SIGN_NAMES_ZH[idx],sign_idx=idx,
                                 house_p=None,house_w=None,retrograde=values[3]<0))
-        flags_by_planet['true_node']=flags
+        flags_by_planet['mean_node']=flags
     snap = context.snapshot
     # True solar altitude determines day/night even when Placidus fails.
     altitude = swe.azalt(jd, swe.ECL2HOR, (snap.lng_wgs84, snap.lat_wgs84, 0),
@@ -415,7 +415,7 @@ def calculate_structure_graph(*, year, month, day, hour, minute, city="",
     A Placidus error leaves all house/axis output unavailable, without substituting
     another house system. Other errors propagate rather than masking broken data.
     """
-    import swisseph as swe
+    from services import swiss as swe
     from services.birth_input import validated_birth_values
     from services.calculator import compute, BirthContextError
     from services.civil_time_resolver import CivilTimeResolver, ResolutionStatus

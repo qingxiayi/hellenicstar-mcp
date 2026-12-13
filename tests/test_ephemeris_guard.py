@@ -30,10 +30,17 @@ def test_verify_passes_in_file_mode():
     # 五星体全部文件模式，凯龙不再报错。
     for body in ("sun", "moon", "saturn", "jupiter", "chiron"):
         assert info["per_body_mode"][body] == "swieph", info["per_body_mode"]
-    # 三个文件 hash 全部匹配 provenance。
-    for fname in ("sepl_18.se1", "semo_18.se1", "seas_18.se1"):
+    # 四个文件 hash 全部匹配 provenance。
+    for fname in ("sepl_18.se1", "semo_18.se1", "seas_18.se1", "swe_deltat.txt"):
         assert info["files"][fname]["present"] is True
         assert info["files"][fname]["match"] is True
+
+
+def test_stale_delta_t_table_fails_startup_even_with_correct_files(monkeypatch):
+    monkeypatch.setattr(swe, "deltat", lambda jd: 68.81711 / 86400)
+    with pytest.raises(EphemerisModeError, match="delta_t_2026=mismatch"):
+        verify_ephemeris(strict=True)
+    assert not verify_ephemeris(strict=False)["ok"]
 
 
 def test_chiron_now_computes():
@@ -78,7 +85,7 @@ def test_real_natal_path_never_falls_back_to_moshier():
     这类降级无人可知，必须由测试守，不能靠隔几个月跑一次审计。
     """
     import inspect
-    import swisseph as swe
+    from services import swiss as swe
     from services import calculator, ephemeris_guard as guard
 
     guard.apply_ephe_path()
@@ -120,6 +127,9 @@ def test_third_party_set_ephe_path_cannot_displace_ours():
     swe.set_ephe_path(their)
 
     jd = swe.julday(1990, 4, 15, 16)
+    # Astrodienst swetest 3.00.01, 1990-04-15 16 UT. The old asteroid file
+    # differs by 0.016 arcsec despite returning the same SWIEPH flag.
+    assert swe.calc_ut(jd, swe.CHIRON)[0][0] == pytest.approx(101.3042224, abs=3e-7)
     for name, body in (("sun", swe.SUN), ("moon", swe.MOON), ("jupiter", swe.JUPITER)):
         _res, rflag = swe.calc_ut(jd, body, swe.FLG_SWIEPH | swe.FLG_SPEED)
         assert guard._mode_of(rflag) == "swieph", f"{name} 被挤掉了"
@@ -142,17 +152,38 @@ def test_long_third_party_path_still_uses_checked_ephemeris_files():
         guard.apply_ephe_path()
 
 
-def test_pin_target_appends_once_and_keeps_order():
+def test_houses_first_in_new_worker_uses_pinned_delta_t():
+    from concurrent.futures import ThreadPoolExecutor
+    from services.house_systems import calculate_houses
+
+    def probe():
+        jd = swe.julday(2026, 10, 8, 4)
+        calculate_houses(jd, 48.85341, 2.3488)
+        return (swe.deltat(jd) * 86400, swe.calc_ut(jd, swe.MOON)[0][0],
+                swe.calc_ut(jd, swe.MEAN_NODE)[0][0],
+                swe.deltat(swe.julday(2028, 10, 8, 4)) * 86400)
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        dt, moon, node, extrapolated = pool.submit(probe).result()
+    # Astrodienst swetest, 2026-10-08 04 UT, geocentric tropical.
+    assert dt == pytest.approx(69.261126, abs=1e-6)
+    assert moon == pytest.approx(164.2498287, abs=3e-7)
+    assert node == pytest.approx(327.3356940, abs=3e-7)
+    # The zero terminates the observed/predicted table. It is never a ΔT value.
+    assert extrapolated == pytest.approx(69.710466, abs=1e-6)
+
+
+def test_pin_target_prioritizes_checked_files_once():
     import os
     from services import ephemeris_guard as guard
 
     assert guard._pin_target(None) == guard.EPHE_PATH
     assert guard._pin_target("") == guard.EPHE_PATH
-    # 追加到请求路径之后，让请求方的目录优先被查
-    assert guard._pin_target("/tmp/x") == os.pathsep.join(["/tmp/x", guard.EPHE_PATH])
+    # 同名文件优先取已经校验的版本
+    assert guard._pin_target("/tmp/x") == os.pathsep.join([guard.EPHE_PATH, "/tmp/x"])
     # 已包含则不重复追加
     assert guard._pin_target(guard.EPHE_PATH) == guard.EPHE_PATH
     two = os.pathsep.join(["/tmp/x", guard.EPHE_PATH])
-    assert guard._pin_target(two) == two
+    assert guard._pin_target(two) == os.pathsep.join([guard.EPHE_PATH, "/tmp/x"])
     # 分号写法也认（Windows 习惯），规范化成本平台分隔符
     assert guard.EPHE_PATH in guard._pin_target("/tmp/x;/tmp/y")

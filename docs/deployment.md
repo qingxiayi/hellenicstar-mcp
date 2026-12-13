@@ -32,7 +32,7 @@ internal path. Keep the two directories separate and give all workers sharing an
 internal directory the same limits. Restart all workers together when upgrading
 the cache implementation so older writers cannot bypass the new admission lock.
 Keep this directory under the service account's exclusive control; do not let
-other users replace its subdirectories. Linked hash paths and special PNG files
+other users replace its subdirectories. Linked chart paths and special PNG files
 are refused rather than read or written outside the accounted layout.
 
 Internal writes reserve space under a cross-process lock, first removing expired

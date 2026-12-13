@@ -24,7 +24,7 @@
 
 from datetime import datetime, timezone
 
-import swisseph as swe
+from services import swiss as swe
 
 from services.ephemeris_guard import apply_ephe_path
 from services.jones_pattern import calculate_jones_pattern
@@ -531,17 +531,8 @@ def _annual_focus(sr_asc_lon, natal_cusps, asc_ruler):
 
 # ── 时间格式化 ────────────────────────────────────────────────────────────
 def _jd_to_utc_dt(jd):
-    y, m, d, ut = swe.revjul(jd)
-    hh = int(ut)
-    mm = int((ut - hh) * 60)
-    ss = int(round((((ut - hh) * 60) - mm) * 60))
-    if ss >= 60:
-        ss -= 60
-        mm += 1
-    if mm >= 60:
-        mm -= 60
-        hh += 1
-    return datetime(y, m, d, hh, mm, ss, tzinfo=timezone.utc)
+    from services.transit_utils import utc_datetime_at_second
+    return utc_datetime_at_second(jd)
 
 
 def _jd_to_utc_str(jd):

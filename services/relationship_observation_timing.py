@@ -97,7 +97,7 @@ def timing_settings(value, enabled, mode, relationship_context=None):
     if event and 'window_start' in value:
         window_anchor = parse_instant(value['window_start'], 'timing.window_start')
     return dict(at=moment.isoformat() if moment else None, event_context=event,
-                node_type='mean' if event else 'true',
+                node_type='mean',
                 requested_month=value.get('month'), requested_date=value.get('date'),
                 window=window_settings(value, window_anchor),
                 requested_month_part=value.get('month_part'), calendar_window=calendar_window, precision=precision,
@@ -189,7 +189,7 @@ def calculate_timing_sources(births, contexts, settings):
     moment = datetime.fromisoformat(cfg['at'])
     event_jd = _julian_day_ut(moment)
     bodies = dict(PLANET_DEFS, chiron=swe.CHIRON,
-                  north_node=swe.MEAN_NODE if cfg['node_type'] == 'mean' else swe.TRUE_NODE)
+                  north_node=swe.MEAN_NODE)
     transit = {p: body_position(body, event_jd)[0] for p, body in bodies.items()
                if p not in cfg['excluded_transit_points']}
     transit['south_node'] = (transit['north_node'] + 180) % 360
@@ -212,10 +212,8 @@ def calculate_timing_sources(births, contexts, settings):
         chart = prog['progressed_chart']
         ps = {p: row['longitude'] for p, row in chart['planets'].items()}
         ps['chiron'] = chart['special_points']['chiron']['longitude']
-        # Legacy progressions use mean nodes; explicit timing normally uses true
-        # nodes, while childbirth matches the verified mean natal convention.
-        # Reuse guarded ephemeris at the returned JD for the declared adapter;
-        # also verify file-backed mode/positions for each engine planet.
+        ps['north_node'] = chart['special_points']['mean_north_node']['longitude']
+        # Check the engine positions against the guarded file ephemeris.
         for p, body in bodies.items():
             lon = body_position(body, prog['progressed_jd'])[0]
             if p in ps and abs((ps[p]-lon+180) % 360-180) > 1e-8:

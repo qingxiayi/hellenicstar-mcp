@@ -11,10 +11,11 @@ from math import isfinite
 
 from kerykeion.aspects.aspects_utils import get_aspect_from_two_points
 from kerykeion.utilities import circular_mean
+from services.house_systems import house_of
 
 PLANETS = ('sun', 'moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn',
            'uranus', 'neptune', 'pluto', 'chiron')
-# 南北交是月球轨道与黄道的真实交点，可以像行星一样直接取中点，不像福点/精神点
+# 平均南北交点可以像行星一样直接取中点，不像福点/精神点
 # 那样是从上升+日月推出的派生点（对派生点，"先取中点再推导"与"分别推导再取中点"
 # 结果不同，那个歧义未决，因此仍不纳入）。
 #
@@ -76,14 +77,6 @@ def valid_cusps(cusps):
     return (all(EPS < w < 180 for w in widths)
             and abs(sum(widths) - 360) < EPS
             and all(abs(separation(cusps[i], cusps[i + 6]) - 180) < EPS for i in range(6)))
-
-
-def house_of(lon, cusps):
-    # Exact cusps belong to the following house. No interpretive cusp orb.
-    for i, start in enumerate(cusps):
-        if (lon - start) % 360 < (cusps[(i + 1) % 12] - start) % 360:
-            return i + 1
-    raise ValueError('宫头不能构成完整宫位')
 
 
 def natal_from_summary(summary, chart_id):
@@ -203,6 +196,9 @@ def composite_chart(first, second):
     planets = {p: midpoint(first['planets'][p]['longitude'], second['planets'][p]['longitude'])
                for p in DISPLAY_PLANETS if p in first['planets'] and p in second['planets']}
     axes = {p: midpoint(first['axes'][p]['longitude'], second['axes'][p]['longitude']) for p in AXES}
+    for origin, opposite in (('ascendant', 'descendant'), ('midheaven', 'imum_coeli')):
+        if axes[origin]['longitude'] is not None:
+            axes[opposite] = dict(axes[origin], longitude=(axes[origin]['longitude'] + 180) % 360)
     cusp_results = [midpoint(a, b) for a, b in zip(first['houses']['cusps'], second['houses']['cusps'])]
     cusps = [r['longitude'] for r in cusp_results]
     method = 'midpoint_of_' + system + '_cusps'

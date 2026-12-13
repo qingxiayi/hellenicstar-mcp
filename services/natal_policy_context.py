@@ -10,7 +10,7 @@ ALIASES = {'true_north_lunar_node': 'north_node', 'true_south_lunar_node': 'sout
 
 
 def extract_supplementary_source(source):
-    """Project already calculated true nodes; do not re-run an ephemeris."""
+    """Project already calculated mean nodes; do not re-run an ephemeris."""
     from engine.natal_chart import NatalChartCalculator
     points = {}
     for i, row in enumerate(source['natal_planets_full']):
@@ -30,7 +30,7 @@ def extract_supplementary_source(source):
             raise ValueError('Duplicate upstream lunar-node aspect')
         edges[identity] = dict(id=identity, planet=a, node=b, angle=row['angle'],
             orb=row['orb'], upstream_source_pointer=f'/aspects/{i}')
-    return dict(node_model='true', points=points, edges=[edges[k] for k in sorted(edges)],
+    return dict(node_model='mean', points=points, edges=[edges[k] for k in sorted(edges)],
         upstream_orbs={str(k):v for k,v in NatalChartCalculator.ASPECT_ORBS.items() if k in (0,60,90,120,180)})
 
 
@@ -42,7 +42,7 @@ def validate_supplementary(graph):
     def require(ok):
         if not ok:
             raise StructureInputError('Invalid supplementary lunar-node source')
-    require(raw.get('node_model') == 'true')
+    require(raw.get('node_model') == 'mean')
     from engine.natal_chart import NatalChartCalculator
     require(raw['upstream_orbs'] == {str(k):v for k,v in NatalChartCalculator.ASPECT_ORBS.items()
                                    if k in (0,60,90,120,180)})
@@ -81,10 +81,10 @@ def policy_context(graph, config, profiles):
             row['expressions'].append(copy.deepcopy(e))
     for row in contacts.values():
         row['expressions'].sort(key=lambda e:e['id'])
-    supplementary=dict(status='available' if raw else 'not_supplied',node_model='true' if raw else None,
+    supplementary=dict(status='available' if raw else 'not_supplied',node_model='mean' if raw else None,
         points=copy.deepcopy(raw['points']) if raw else {},contacts=[contacts[k] for k in sorted(contacts)],
         orb_view=config['orb_view'],selection_effect='none',
-        scope='True lunar-node axis contacts only; excluded from dispositor origins, ten-planet motifs and global point counts.',
+        scope='Mean lunar-node axis contacts only; excluded from dispositor origins, ten-planet motifs and global point counts.',
         deduplication='North/south expressions of one planetary contact are grouped, not two independent facts.')
     dignity = {}
     for p, profile in sorted(profiles.items()):

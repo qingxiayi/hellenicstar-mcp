@@ -6,7 +6,7 @@ import tarfile
 
 ROOT = Path(__file__).resolve().parents[1]
 ROOT_FILES = {
-    '.gitignore', '.dockerignore', 'Dockerfile', 'LICENSE', 'NOTICE.md', 'README.md',
+    '.gitignore', '.gitattributes', '.dockerignore', 'Dockerfile', 'LICENSE', 'NOTICE.md', 'README.md',
     'README_en.md', 'glama.json', 'CONTRIBUTING.md', 'SECURITY.md', 'requirements.txt', 'requirements.lock',
     'requirements-dev.txt', 'requirements-dev.lock',
 }

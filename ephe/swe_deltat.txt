@@ -1,0 +1,12 @@
+# Swiss Ephemeris 3.00.01, swephlib.c dt[] (2026-12-01), seconds.
+# Observed through 2026.0, IERS Bulletin A prediction for 2027.0.
+2020 69.3612
+2021 69.3594
+2022 69.2945
+2023 69.2039
+2024 69.1752
+2025 69.1377
+2026 69.1099
+2027 69.3067
+# End of table sentinel for SE 2.10.03. Use extrapolation beyond 2027.
+2028 0

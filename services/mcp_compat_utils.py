@@ -555,7 +555,9 @@ def _search_city_options(query, limit=10, *, prefer_exact=False):
             "tz_display": _tz_display(exact.tz_iana),
         })
 
+    from services.location_resolver import _canonical_cn_tz
     for row in rows:
+        tz = _canonical_cn_tz(row["tz_iana"])
         loc_id = row["location_id"]
         item = {
             "location_id": loc_id,
@@ -566,9 +568,11 @@ def _search_city_options(query, limit=10, *, prefer_exact=False):
             "admin1": row["admin1"],
             "lat": row["lat_wgs84"],
             "lng": row["lng_wgs84"],
-            "timezone": row["tz_iana"],
-            "tz_display": _tz_display(row["tz_iana"]),
+            "timezone": tz,
+            "tz_display": _tz_display(tz),
         }
+        if not row["exact_match"]:
+            item["match_basis"] = "prefix_only"
         if loc_id in seen:
             options[0]["city"] = item["city"]
             continue

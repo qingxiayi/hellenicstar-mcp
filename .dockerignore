@@ -10,3 +10,11 @@ cache
 logs
 *.db*
 docs/prelaunch-audit-*
+.codex-attachments
+.planning
+**/node_modules
+**/.ruff_cache
+**/.mypy_cache
+**/.DS_Store
+**/.coverage*
+**/__pycache__

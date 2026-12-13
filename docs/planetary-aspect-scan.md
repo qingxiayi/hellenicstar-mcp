@@ -12,7 +12,7 @@
 | output_precision | exact_datetime / date / year_summary；底层始终计算精确根 |
 | timezone_name | 可选 IANA 时区，例如 Asia/Shanghai；输入边界始终为 UTC 日期 |
 
-支持 Sun、Moon、Mercury、Venus、Mars、Jupiter、Saturn、Uranus、Neptune、Pluto、Chiron、north_node、south_node；额外支持 Ceres、Pallas、Juno、Vesta、Pholus、true_north_node、true_south_node、mean_apogee。普通南北交点使用平均交点，南交点为北交点加 180°。福点、精神点和四轴依赖地点或出生资料，不属于该接口。相同星体和对应南北交点之间恒定角距没有离散 exact，明确拒绝。
+支持 Sun、Moon、Mercury、Venus、Mars、Jupiter、Saturn、Uranus、Neptune、Pluto、Chiron、north_node、south_node；额外支持 Ceres、Pallas、Juno、Vesta、Pholus、mean_apogee。南北交点统一使用平均交点，南交点为北交点加 180°。福点、精神点和四轴依赖地点或出生资料，不属于该接口。相同星体和对应南北交点之间恒定角距没有离散 exact，明确拒绝。
 
 精确结果包含星体、相位、UTC 时刻（可选当地时刻）、双方黄经、0–180°最小角距、逆行状态、hit_index 和 cycle_group_id。`applying_or_separating` 在精确时刻为 `exact`，不强行赋予入相或出相。
 

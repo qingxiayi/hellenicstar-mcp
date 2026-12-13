@@ -84,12 +84,13 @@ def test_baseline_uses_actual_geometry_and_references_preserve_owners():
 
 
 def test_node_convention_difference_blocks_change_classification():
-    r = synthetic(); node_rows = [x for x in view(r)['entries'] if 'north_node' in (x['a_point'], x['b_point'])]
-    assert node_rows and all(x['state'] == 'not_comparable_node_conventions' and not x['comparable'] for x in node_rows)
-    # Same source convention: the ordinary geometric classification becomes available.
     from services.relationship_observation_progressed_comparison import progressed_synastry_comparison
-    r['settings']['node_type'] = r['settings']['timing']['node_type']
-    consistent = progressed_synastry_comparison(r, r['timing_observations'])
+    r = synthetic()
+    consistent = view(r)
+    r['settings']['timing']['node_type'] = 'true'
+    mismatched = progressed_synastry_comparison(r, r['timing_observations'])
+    node_rows = [x for x in mismatched['entries'] if 'north_node' in (x['a_point'], x['b_point'])]
+    assert node_rows and all(x['state'] == 'not_comparable_node_conventions' and not x['comparable'] for x in node_rows)
     assert all(x['comparable'] for x in consistent['entries'])
     assert consistent['counts']['by_state']['not_comparable_node_conventions'] == 0
 

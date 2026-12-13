@@ -202,7 +202,7 @@ def assemble_transit_report(natal_axes: Dict[str, float], birth_jd: float,
     natal_meta: {name, civil_datetime, timezone, location_name}。
     在此调用事件引擎与阶段构建，保证 API 层只做认证/解析/HTTP 映射。
     """
-    import swisseph as swe
+    from services import swiss as swe
     from services.saturn_jupiter_transits import (
         RULE_VERSION, compute_transit_events)
     from services.transit_ephemeris import body_at

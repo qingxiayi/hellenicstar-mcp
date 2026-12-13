@@ -12,7 +12,7 @@
 """
 from dataclasses import dataclass
 
-import swisseph as swe
+from services import swiss as swe
 
 from services.ephemeris_guard import (
     EphemerisModeError,

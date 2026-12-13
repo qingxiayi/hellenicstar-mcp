@@ -8,7 +8,7 @@
   - 遵循无冷读、纯计算事实架构。
 """
 
-import swisseph as swe
+from services import swiss as swe
 
 from services.ephemeris_guard import apply_ephe_path
 from services.jones_pattern import calculate_jones_pattern

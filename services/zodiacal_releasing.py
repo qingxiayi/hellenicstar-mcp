@@ -178,6 +178,7 @@ def calculate_zodiacal_releasing_l4(
     """
     if lot not in LOT_LABELS:
         raise ValueError("lot must be fortune or spirit")
+    parent_sign = {label: key for key, label in SIGN_CN_MAP.items()}.get(parent_sign, parent_sign)
     if parent_sign not in SIGN_KEYS:
         raise ValueError("parent_sign is invalid")
     try:

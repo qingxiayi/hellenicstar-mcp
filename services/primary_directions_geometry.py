@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from math import asin, degrees, isfinite, radians, tan
 
-import swisseph as swe
+from services import swiss as swe
 
 from services.ephemeris_guard import apply_ephe_path
 

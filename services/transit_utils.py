@@ -19,7 +19,7 @@
 import math
 from datetime import datetime, timedelta, timezone
 
-import swisseph as swe
+from services import swiss as swe
 
 from services.ephemeris_guard import EphemerisModeError, apply_ephe_path, _mode_of
 
@@ -197,6 +197,34 @@ def all_exact_in_window(p1_id: int, bodies, aspects, lo_jd: float, hi_jd: float,
     return results
 
 
+def _station_time(position, lo, hi, lo_speed, iterations):
+    """Bisect a bracketed reversal of signed longitude speed."""
+    for _ in range(iterations):
+        mid = (lo + hi) / 2
+        if (position(mid)[1] < 0) == (lo_speed < 0):
+            lo = mid
+        else:
+            hi = mid
+    return (lo + hi) / 2
+
+
+def station_grid(position, samples):
+    """Split a coarse grid at speed reversals before indexing longitudes."""
+    times, longitudes = [], []
+    prior_speed = 0.0
+    for t in samples:
+        lon, speed = position(t)
+        if times and prior_speed * speed < 0:
+            station = _station_time(position, times[-1], t, prior_speed, 30)
+            if times[-1] < station < t:
+                times.append(station)
+                longitudes.append(position(station)[0])
+        times.append(t)
+        longitudes.append(lon)
+        prior_speed = speed
+    return times, longitudes
+
+
 def all_exact_to_fixed_in_window(
     moving_body: int,
     fixed_longitudes,
@@ -204,7 +232,7 @@ def all_exact_to_fixed_in_window(
     lo_jd: float,
     hi_jd: float,
     sample_minutes: float = 720.0,
-    bisect_iters: int = DEFAULT_BISECT_ITERS,
+    bisect_iters: int = 30,
 ):
     """求一颗行运星与多个固定本命黄经在窗口内的全部精确相位。
 
@@ -218,8 +246,11 @@ def all_exact_to_fixed_in_window(
     """
     if hi_jd <= lo_jd:
         return []
-    times = _sample_times(lo_jd, hi_jd, sample_minutes)
-    moving_lons = [body_lon(moving_body, t) for t in times]
+    if not fixed_longitudes:
+        return []
+    times, moving_lons = station_grid(
+        lambda jd: body_position(moving_body, jd), _sample_times(lo_jd, hi_jd, sample_minutes)
+    )
     genuine_threshold = _genuine_crossing_threshold_deg(sample_minutes)
     # Index consecutive intervals in blocks. Adjacent blocks share their endpoint.
     # Blocks straddling 0 degrees are always checked to keep both wrap directions.
@@ -246,11 +277,11 @@ def all_exact_to_fixed_in_window(
                 for i in range(first, end):
                     d0 = d1
                     d1 = _rel_diff(fixed_lon, moving_lons[i + 1], angle)
-                    if d0 == 0.0:
+                    if abs(d0) <= 1e-10:
                         hits.append(times[i])
                         continue
                     # The next interval owns an exact shared endpoint.
-                    if d1 == 0.0:
+                    if abs(d1) <= 1e-10:
                         if i == last - 1:
                             hits.append(times[i + 1])
                         continue
@@ -313,17 +344,7 @@ def all_pairwise_exact_in_window(bodies, aspects, lo_jd: float, hi_jd: float,
 def _speed_zero_between(planet: int, lo_jd: float, hi_jd: float,
                         lo_speed: float, bisect_iters: int) -> float:
     """已知速度在 [lo, hi] 变号，二分求黄经速度为零的精确时刻。"""
-    lo = lo_jd
-    hi = hi_jd
-    lo_nonnegative = lo_speed >= 0.0
-    for _ in range(bisect_iters):
-        mid = (lo + hi) / 2.0
-        mid_speed = body_position(planet, mid)[1]
-        if (mid_speed >= 0.0) == lo_nonnegative:
-            lo = mid
-        else:
-            hi = mid
-    return (lo + hi) / 2.0
+    return _station_time(lambda t: body_position(planet, t), lo_jd, hi_jd, lo_speed, bisect_iters)
 
 
 def all_stations_in_window(bodies, lo_jd: float, hi_jd: float,

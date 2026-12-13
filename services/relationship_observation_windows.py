@@ -69,9 +69,11 @@ finite numerical search, not a proof for arbitrary oscillatory input functions.
         right = min(t+step, hi)
         mid = (t+right)/2
         cuts = [t, mid, right]
+        stations = set()
         for left, end in ((t, mid), (mid, right)):
             if velocity(left)*velocity(end) < 0:
-                cuts.append(bisect(velocity, left, end))
+                stations.add(bisect(velocity, left, end))
+        cuts.extend(stations)
         cuts = sorted(set(cuts))
         for left, end in zip(cuts, cuts[1:]):
             origin = raw(left)
@@ -96,9 +98,9 @@ finite numerical search, not a proof for arbitrary oscillatory input functions.
                                 continue
                             if f0*f1 <= 0:
                                 root = bisect(lambda q: unwrapped(q)-level, left, end)
-                            elif abs(f0) <= ANGLE_TOL:
+                            elif abs(f0) < 1e-12 or (left in stations and abs(f0) <= ANGLE_TOL):
                                 root = left
-                            elif abs(f1) <= ANGLE_TOL:
+                            elif abs(f1) < 1e-12 or (end in stations and abs(f1) <= ANGLE_TOL):
                                 root = end
                             else:
                                 continue

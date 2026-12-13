@@ -50,7 +50,12 @@ def main():
         try:
             signal.alarm(8)
             d=calculate_graph_data(**args)
-            if row['id'] in expected_rejections:
+            if row['id'] == 'old-1800' and d['status'] == 'invalid_input':
+                # The bundled files do not cover Pluto at this instant. A
+                # deployment with additional ephemerides may still calculate it.
+                assert 'Swiss' in d['error']
+                counts['missing_file_coverage'] += 1
+            elif row['id'] in expected_rejections:
                 assert d['status'] in ('invalid_input','ambiguous','nonexistent'),d['status']
                 counts['rejected']+=1
             else:

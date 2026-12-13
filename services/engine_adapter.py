@@ -56,6 +56,16 @@ def calc_from_context(ctx: ResolvedBirthContext, name: str = "",
     from engine.natal_chart import NatalChartCalculator
     from adapter import _enhance_with_patterns
 
+    # Startup checks only cover the probe epoch. Check the actual birth instant
+    # before the chart engine wraps ephemeris errors in a generic response.
+    import swisseph as swe
+    from services.transit_utils import body_position, EphemerisModeError
+    try:
+        for body in (*range(swe.SUN, swe.PLUTO + 1), swe.MEAN_NODE, swe.CHIRON):
+            body_position(body, ctx.julian_day_ut)
+    except (swe.Error, EphemerisModeError) as exc:
+        raise ValueError("出生时刻缺少完整 Swiss 文件星历（含月亮与凯龙星），无法计算。") from exc
+
     snap = ctx.snapshot
     civ = datetime.fromisoformat(ctx.civil_dt)
 

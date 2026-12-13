@@ -130,6 +130,7 @@ def test_ephemeris_fallback_is_not_silently_accepted(monkeypatch):
     from services.ephemeris_guard import EphemerisModeError
     snap = LocationResolver().resolve(lat=BIRTH['lat'], lng=BIRTH['lng'])
     ctx = CivilTimeResolver().resolve(snap, 2000, 1, 1, 12, 0).context
+    from services import swiss as swe
     original = swe.calc_ut
     def moshier(*args, **kwargs):
         values, flags = original(*args, **kwargs)

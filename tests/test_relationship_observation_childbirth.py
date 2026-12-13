@@ -145,7 +145,7 @@ def test_reference_rebuild_and_tamper_rejection(result):
         assert checked_result('calculate_relationship_observation', bad, args)['status'] == 'validation_failed'
 
 
-def test_natal_mean_and_generic_timing_true_are_explicitly_distinct(result):
+def test_natal_and_generic_timing_share_mean_nodes(result):
     import swisseph as swe
     from services.civil_time_resolver import _julian_day_ut
     from services.transit_utils import body_position
@@ -154,9 +154,9 @@ def test_natal_mean_and_generic_timing_true_are_explicitly_distinct(result):
     assert r['status'] == 'ok'
     jd = _julian_day_ut(datetime(2000, 1, 1, 4, tzinfo=timezone.utc))
     assert r['source_geometry']['b']['points']['north_node'] == body_position(swe.MEAN_NODE, jd)[0]
-    assert r['timing_observations']['sources']['transit']['points']['north_node'] == body_position(swe.TRUE_NODE, jd)[0]
+    assert r['timing_observations']['sources']['transit']['points']['north_node'] == body_position(swe.MEAN_NODE, jd)[0]
     assert abs(body_position(swe.MEAN_NODE, jd)[0]-body_position(swe.TRUE_NODE, jd)[0]) > 1
-    assert r['timing_observations']['node_conventions']['same_convention'] is False
+    assert r['timing_observations']['node_conventions']['same_convention'] is True
     assert r['timing_observations']['childbirth_observation']['status'] == 'not_computed'
 
 

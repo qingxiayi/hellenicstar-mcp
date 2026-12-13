@@ -10,7 +10,7 @@
 事件规则见设计 §7；事件身份键见 §7.3。
 """
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from typing import Dict, List, Optional
 
 from services.transit_ephemeris import body_at
@@ -125,11 +125,9 @@ def _r(v, n=3):
 # —————————————————————— 时间换算 —————————————————————— #
 
 def _jd_to_utc_dt(jd: float) -> datetime:
-    """儒略日 UT → UTC datetime（分钟级）。"""
-    import swisseph as swe
-    y, m, d, h = swe.revjul(jd, swe.GREG_CAL)
-    base = datetime(int(y), int(m), int(d), tzinfo=timezone.utc)
-    return base + timedelta(hours=h)
+    # revjul can put a whole minute a few microseconds into the previous one.
+    from services.transit_utils import utc_datetime_at_second
+    return utc_datetime_at_second(jd)
 
 
 def _jd_to_utc_iso(jd: float) -> str:

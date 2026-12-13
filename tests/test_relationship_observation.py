@@ -301,7 +301,7 @@ def test_real_stdio_discovery_calculation_verification_and_missing_input():
                 assert timed['counts'] == r['counts'] and timed['contacts'] == r['contacts']
                 verified = await call('verify_calculation_claims', dict(reference=timed['calculation_reference'], claims=[
                     dict(quote='Selected time UTC', path='/timing_observations/sources/at_utc', value='2020-06-01T07:30:00+00:00'),
-                    dict(quote='True nodes', path='/timing_observations/sources/node_type', value='true'),
+                    dict(quote='Mean nodes', path='/timing_observations/sources/node_type', value='mean'),
                     dict(quote='No propagated activation', path='/timing_observations/policy/recursive_expansion', value=False),
                     dict(quote='Numerical window', path='/timing_observations/window_scan/status', value='computed'),
                     dict(quote='Fair progressed comparison', path='/timing_observations/progressed_synastry_comparison/policy/natal_and_progressed_use_same_orbs', value=True)]))

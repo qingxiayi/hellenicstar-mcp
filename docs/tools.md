@@ -1,5 +1,13 @@
 # MCP tools
 
+## 计算与传参
+
+- 全部工具统一采用平均交点，返回的 `calculation_envelope.lunar_node_policy` 为 `mean`。本命相位和日返的旧字段 `true_*_lunar_node` 保留兼容。相位扫描请用 `north_node` 和 `south_node`，明确请求真交点会返回输入错误。
+- 行运精确明细、生涯计数和木土过宫均保留逆行中间命中。过宫的 `duration_days` 计算到下一次过宫。土木周期的 `basis=birth_within_10_degrees` 是出生容许度起点，`exact_crossing` 才表示实际过点。
+- 次限数据和图必须指定 `age` 或 `as_of` 其中一项。黄道释放第四级可直接使用第三级的 `start` 和 `sign_key` 或中文 `sign`。
+- 组合盘宫头无效时保留比较盘与可计算的相位，`composite_house_status` 说明原因，组合落宫和宫头为空，组合图不可用。
+- 普通时刻省略 `fold` 或传 0。夏令时重复时刻请先确认是哪一次。出生时刻缺少文件星历时会报错。
+
 ## 按任务选择 / Choose by task
 
 先区分“现在天空是什么”“它与某个人的本命盘有什么关系”和“何时精确成相”：
@@ -40,9 +48,9 @@ Render tools calculate and validate their own source; a preceding data call is u
 - `calculate_saturn_jupiter_cycles`
 - `calculate_house_ingresses`
 - `calculate_progressed_lunation`
-- `calculate_solar_return`
+- `calculate_solar_return` 的 `solar_return.utc_precise` 保留起盘时刻的小数秒，复算宫头请用此值。原 `utc` 仍四舍五入到整秒。
 - `render_solar_return_chart`
-- `calculate_lunar_return`
+- `calculate_lunar_return` 的 `lunar_return.utc_precise` 保留起盘时刻的小数秒，复算宫头请用此值。原 `utc` 仍四舍五入到整秒。
 - `render_lunar_return_chart`
 - `calculate_secondary_progressions`
 - `render_secondary_progressions_chart`

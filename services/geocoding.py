@@ -78,21 +78,7 @@ def _init():
 def _log_geo_observation(event: str, city: str, success: bool = True,
                          lat=None, lng=None, tz=None, source=None, detail=None):
     """记录地理解析旁路日志，不参与计算决策。"""
-    payload = {
-        "event": event,
-        "city": city,
-        "success": success,
-    }
-    if lat is not None:
-        payload["lat"] = lat
-    if lng is not None:
-        payload["lng"] = lng
-    if tz is not None:
-        payload["timezone"] = tz
-    if source is not None:
-        payload["source"] = source
-    if detail is not None:
-        payload["detail"] = detail
+    payload = {"event": event, "success": success, "source": source}
     logger.info("%s %s", GEO_OBSERVE_PREFIX, json.dumps(payload, ensure_ascii=False, sort_keys=True))
 
 

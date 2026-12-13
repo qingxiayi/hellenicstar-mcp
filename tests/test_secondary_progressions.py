@@ -116,7 +116,7 @@ def test_progressed_biwheel_uses_vector_zodiac_only_when_requested(monkeypatch):
     ({'age': 0.0}, 'ok'),
     ({'as_of': '2026-04-15'}, 'ok'),
     ({'age': 36.0, 'as_of': '2026-04-15'}, 'invalid_input'),
-    ({}, 'ok'),
+    ({}, 'needs_clarification'),
 ])
 def test_secondary_public_entry_timing_and_verification(timing, expected):
     import asyncio

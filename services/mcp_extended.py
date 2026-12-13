@@ -4,7 +4,7 @@ Every function first runs the same birth-time check as the natal table, then
 calls the existing Mini Program service and trims the payload to table fields.
 """
 
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import swisseph as swe
@@ -53,7 +53,7 @@ def _zh(key):
 
 def _sign(lon: float) -> dict:
     lon = float(lon) % 360
-    return {"longitude": round(lon, 4), "sign": _SIGNS[int(lon // 30)],
+    return {"longitude": round(lon, 4) % 360, "sign": _SIGNS[int(lon // 30)],
             "degree_in_sign": round(lon % 30, 2)}
 
 
@@ -260,6 +260,10 @@ def saturn_jupiter_data(*, year, month, day, hour, minute, location_id,
     except (BirthContextError, ValueError) as exc:
         return _input_error(exc)
     out = _compact({k: v for k, v in report.items() if k != "phase_guide"})
+    for field in ("saturn_events", "jupiter_events", "aspects"):
+        for source, event in zip(report[field], out[field], strict=True):
+            event["basis"] = ("birth_within_10_degrees" if source["exact_jd"] == round(ctx.julian_day_ut, 6)
+                              else "exact_crossing")
     out.update(status="ok", birth_context=result["birth_context"], as_of=ref_day.isoformat())
     return out
 
@@ -274,19 +278,21 @@ def house_ingress_data(*, year, month, day, hour, minute, location_id, planet=No
             raise ValueError("from_date 不可晚于 to_date")
         from services.transit_lifetime import compute_house_ingresses
         data = compute_house_ingresses(_forecast_snapshot(body), planet=planet or None,
-                                       house=None)
+                                       house=None, collapse_series=False)
     except (BirthContextError, ValueError) as exc:
         return _input_error(exc)
     tz_name = result["birth_context"]["tz_iana"]
     events = [e for e in data["events"]
-              if (lo is None or e["exact_jd"] >= lo) and (hi is None or e["exact_jd"] <= hi)]
+              if (lo is None or e["exact_jd"] >= lo) and (hi is None or e["exact_jd"] < hi)]
     return {
         "status": "ok", "birth_context": result["birth_context"],
         "settings": {"house_system": "placidus", "planet": planet or "木星、土星",
-                     "from_date": from_date, "to_date": to_date, "age_range": "0–84"},
+                     "from_date": from_date, "to_date": to_date, "age_range": "0–84",
+                     "contact_policy": "all_exact"},
         "event_count": len(events),
         "events": [{"planet": e["transit_planet_zh"], "entered_house": e["entered_house"],
                     "left_house": e["left_house"], "entry": e["entry_type_zh"],
+                    "duration_days": e["duration_days"], "direction": e["direction"],
                     "exact_utc": e["exact_utc"],
                     "enter_local": _local(e["exact_utc"], tz_name),
                     "leave_local": _local(e.get("leave_utc"), tz_name),
@@ -345,6 +351,13 @@ def _solar_return_source(year, month, day, hour, minute, location_id, target_yea
     return result, sr, rid
 
 
+def _return_utc_precise(jd: float) -> str:
+    """Expose the actual chart instant before display rounding."""
+    year, month, day, hour = swe.revjul(jd, swe.GREG_CAL)
+    at = datetime(year, month, day, tzinfo=timezone.utc) + timedelta(hours=hour)
+    return at.isoformat(timespec="microseconds").replace("+00:00", "Z")
+
+
 def solar_return_data(*, year, month, day, hour, minute, location_id, target_year,
                       residence_location_id=None, house_system="placidus", fold=None) -> dict:
     try:
@@ -358,6 +371,7 @@ def solar_return_data(*, year, month, day, hour, minute, location_id, target_yea
     return {
         "status": "ok", "birth_context": result["birth_context"],
         "solar_return": {"utc": sr["sr_utc"], "local": sr["sr_local"],
+                         "utc_precise": _return_utc_precise(sr["sr_jd"]),
                          "residence_location_id": rid, "residence": sr["residence"],
                          "house_system": sr["house_system"]},
         "chart": _compact({
@@ -387,10 +401,7 @@ def _rel_aspect(a: dict) -> dict:
             "orb": round(a["orb"], 3), "tight": a.get("tight_contact")}
 
 
-def _relationship_source(person_a: dict, person_b: dict, orb_profile: str, house_system="placidus"):
-    from services.relationship_charts import ORB_PROFILES, build_relationship_charts
-    if orb_profile not in ORB_PROFILES:
-        raise ValueError("orb_profile 只支持 greene 或 tight")
+def _pair_sources(person_a, person_b, house_system):
     summaries = {}
     for key, p in (("a", person_a), ("b", person_b)):
         if not isinstance(p, dict):
@@ -410,6 +421,14 @@ def _relationship_source(person_a: dict, person_b: dict, orb_profile: str, house
                 [f"person_{key}.{field}" for field in exc.response["required_fields"]]) from None
         except ValueError as exc:
             raise ValueError(f"person_{key}：{exc}") from None
+    return summaries
+
+
+def _relationship_source(person_a: dict, person_b: dict, orb_profile: str, house_system="placidus"):
+    from services.relationship_charts import ORB_PROFILES, build_relationship_charts
+    if orb_profile not in ORB_PROFILES:
+        raise ValueError("orb_profile 只支持 greene 或 tight")
+    summaries = _pair_sources(person_a, person_b, house_system)
     return summaries, build_relationship_charts(summaries["a"], summaries["b"], orb_profile)
 
 
@@ -424,7 +443,7 @@ def relationship_data(*, person_a: dict, person_b: dict, orb_profile="greene", h
         "birth_context": {"a": summaries["a"]["birth_context"],
                           "b": summaries["b"]["birth_context"]},
         "settings": {"house_system": house_system, "orb_profile": orb_profile,
-                     "orbs": rc["method"].get("orbs"),
+                     "orbs": {str(k): v for k, v in rc["method"]["orbs"].items()},
                      "composite": comp["houses"]["system"],
                      "composite_axes": "short_arc_midpoints",
                      "composite_house_status": comp["houses"]["status"]},
@@ -600,12 +619,12 @@ def lifetime_summary_data(*, year, month, day, hour, minute, location_id,
     try:
         result, body = _validated(year, month, day, hour, minute, location_id, fold)
         from services.transit_lifetime import compute_lifetime_summary
-        data = compute_lifetime_summary(_forecast_snapshot(body))
+        data = compute_lifetime_summary(_forecast_snapshot(body), collapse_series=False)
     except (BirthContextError, ValueError) as exc:
         return _input_error(exc)
     return {
         "status": "ok", "birth_context": result["birth_context"],
-        "settings": {"age_range": "0–84", "chapter_years": 7,
+        "settings": {"age_range": "0–84", "chapter_years": 7, "contact_policy": "all_exact",
                      "transit_planets": "木星、火星、土星、天王星、海王星、冥王星",
                      "aspects": "0/60/90/120/180"},
         "total_events": data["event_count"],
@@ -827,6 +846,7 @@ def lunar_return_data(*, year, month, day, hour, minute, location_id, target_yea
     return {
         "status": "ok", "birth_context": result["birth_context"],
         "lunar_return": {"utc": lr["lr_utc"], "local": lr["lr_local"],
+                         "utc_precise": _return_utc_precise(lr["lr_jd"]),
                          "residence_location_id": rid, "residence": lr["residence"],
                          "house_system": lr["house_system"],
                          "natal_moon_longitude": round(lr["natal"]["planets"]["moon"]["longitude"], 4)},
@@ -976,25 +996,7 @@ def _davison_source(person_a: dict, person_b: dict, house_system="placidus", orb
 
     if orb_profile not in ORB_PROFILES:
         raise ValueError("orb_profile 只支持 greene 或 tight")
-    summaries = {}
-    for key, p in (("a", person_a), ("b", person_b)):
-        if not isinstance(p, dict):
-            raise ValueError(f"person_{key} 需包含出生资料")
-        try:
-            summaries[key] = _compute_source(
-                year=p.get("year"), month=p.get("month"), day=p.get("day"),
-                hour=p.get("hour"), minute=p.get("minute"),
-                location_id=p.get("location_id") or "", house_system=house_system,
-                fold=p.get("fold"), chart_only=True)
-        except BirthContextError as exc:
-            exc.status_message = f"person_{key}：{exc.status_message}"
-            exc.mcp_field_prefix = f"person_{key}."
-            raise
-        except ClarificationRequired as exc:
-            raise ClarificationRequired(
-                [f"person_{key}.{field}" for field in exc.response["required_fields"]]) from None
-        except ValueError as exc:
-            raise ValueError(f"person_{key}：{exc}") from None
+    summaries = _pair_sources(person_a, person_b, house_system)
 
     bc_a = summaries["a"]["birth_context"]
     bc_b = summaries["b"]["birth_context"]

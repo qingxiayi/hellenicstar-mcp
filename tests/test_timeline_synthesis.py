@@ -49,7 +49,9 @@ def test_emma_2026_timeline_is_stable_and_matches_existing_event_families(emma):
                for row in first["events"])
     assert first["settings"]["timezone"] == "Europe/Paris"
     assert first["settings"]["pyswisseph_package_version"]
-    assert len(first["settings"]["ephemeris_expected_sha256"]) == 3
+    assert set(first["settings"]["ephemeris_expected_sha256"]) == {
+        "sepl_18.se1", "semo_18.se1", "seas_18.se1", "swe_deltat.txt",
+    }
     # Fixed local regression markers; these are not presented as external proof.
     assert ("2026-06-06", "firdaria", "planet:sun") in {
         (e["date"], e["technique"], e["focus"]) for e in first["events"]
@@ -118,8 +120,9 @@ def test_secondary_crossings_are_geometrically_exact(emma):
                                 swe.FLG_SWIEPH | swe.FLG_SPEED)
         lon = values[0]
         error = abs((lon - row["source"]["longitude"] + 180) % 360 - 180)
-        one_civil_minute_deg = abs(values[3]) / TROPICAL_YEAR_DAYS / 1440
-        assert error <= one_civil_minute_deg + 1e-6
+        one_civil_second_deg = abs(values[3]) / TROPICAL_YEAR_DAYS / 86400
+        assert error <= one_civil_second_deg + 1e-6
+        assert row["time_precision"] == "second"
         checked += 1
     assert checked > 0
 

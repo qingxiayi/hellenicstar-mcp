@@ -15,7 +15,6 @@ from services.natal_house_rulers import build_house_ruler_chains
 from hellenistic import analyze, analyze_both, SIGN_CN, _dignity, STAGES, HOUSE_TYPE, PLANET_JOY, \
     SIGN_ELEMENT, TRIPLICITY, DAY_PLANETS, NIGHT_PLANETS, REVERSE_PK, NATURAL_MALEFICS
 
-from services.geocoding import _log_geo_observation, GEO_OBSERVE_PREFIX
 
 # 凶星定义（包含冥王星）
 MALEFICS = {"火星", "土星", "冥王星"}
@@ -67,9 +66,7 @@ _calc_cache = _LRUCache(200)  # {token: full_data_dict}
 # Moshier；services/ephemeris_guard.py 现在把我们的目录钉进查找列表。位置随之
 # 变动，最大 0.403 角秒（月亮），度分显示看不出差别，但 v1 缓存里存的是 Moshier
 # 结果，必须失效重算。
-CALC_VERSION = "v3"  # Shared house geometry; exact cusps belong to the starting house.
-
-
+CALC_VERSION = "v5"  # Mean nodes, signed south-node motion and UTC seconds.
 
 
 def _ctx_token(name, ctx):
@@ -82,61 +79,6 @@ def _ctx_token(name, ctx):
            f"|{s.tz_iana}|{s.version}|{ctx.civil_dt}|{ctx.utc_offset}|{ctx.fold}")
     return hashlib.md5(raw.encode()).hexdigest()[:12]
 
-
-def _jpl_chiron(data, ctx, asc_lon):
-    """凯龙兜底：引擎 swe.CHIRON 不可用（默认星历路径缺 seas_18.se1 小行星星历）时，
-    用 JPL Horizons 补算。关键（plan §5.4）：用 ctx.julian_day_ut —— 与主盘同一个 UTC
-    瞬间，删旧「再推时区 + utc_offset=8 兜底」。astroquery 缺失则静默跳过（凯龙非阻塞）。"""
-    try:
-        from astroquery.jplhorizons import Horizons
-        from astropy.time import Time
-    except Exception:
-        return
-    try:
-        t = Time(ctx.julian_day_ut, format='jd')
-        eph = Horizons(id='2060', location='500', epochs=t.jd).ephemerides()
-        chiron_lon = float(eph['ObsEclLon'][0])
-        eph2 = Horizons(id='2060', location='500', epochs=t.jd + 1).ephemerides()
-        chiron_retrograde = float(eph2['ObsEclLon'][0]) < chiron_lon
-
-        zodiac_names = ["Ari","Tau","Gem","Can","Leo","Vir","Lib","Sco","Sgr","Cap","Aqu","Pis"]
-        zodiac_cn = ["白羊座","金牛座","双子座","巨蟹座","狮子座","处女座","天秤座","天蝎座","射手座","摩羯座","水瓶座","双鱼座"]
-        sign_idx = int(chiron_lon // 30)
-        house = int(((chiron_lon - asc_lon) % 360) // 30) + 1
-        data["special_points"]["chiron"] = {
-            "sign": zodiac_names[sign_idx],
-            "sign_zh": zodiac_cn[sign_idx],
-            "position": chiron_lon - sign_idx * 30,
-            "longitude": chiron_lon,
-            "retrograde": chiron_retrograde,
-            "house": house,
-        }
-        _zh = {"sun":"太阳","moon":"月亮","mercury":"水星","venus":"金星","mars":"火星","jupiter":"木星","saturn":"土星","uranus":"天王星","neptune":"海王星","pluto":"冥王星","true_north_lunar_node":"北交点","true_south_lunar_node":"南交点","part_of_fortune":"福点","part_of_spirit":"精神点"}
-        _phase_defs = [(0,8,"合相"),(60,6,"六分相"),(90,7,"四分相"),(120,8,"三分相"),(180,8,"对分相"),(150,3,"梅花相位")]
-        _chiron_aspects = []
-        def _collect(items):
-            for _k, _v in items:
-                _lon = _v.get("longitude") if isinstance(_v, dict) else None
-                if _lon is None or _k == "chiron":
-                    continue
-                _diff = abs(chiron_lon - _lon)
-                if _diff > 180:
-                    _diff = 360 - _diff
-                for _ang, _orb, _nm in _phase_defs:
-                    _o = abs(_diff - _ang)
-                    if _o <= _orb:
-                        _chiron_aspects.append({"point1": _k, "point1_zh": _zh.get(_k,_k), "point2": "chiron", "point2_zh": "凯龙星", "aspect": _nm, "angle": _ang, "orb": round(_o,2), "exact_diff": round(_diff,2), "involves_axis": False})
-        _collect(data["planets"].items())
-        _collect(data.get("special_points", {}).items())
-        if _chiron_aspects:
-            data.setdefault("aspects", []).extend(_chiron_aspects)
-    except Exception as e:
-        print(f"Warning: JPL Chiron query failed: {e}")
-
-
-# ═══════════════════════════════════════════
-#  核心计算
-# ═══════════════════════════════════════════
 
 def _dedup_aspects(aspects):
     """去重相位列表：同一对天体同一相位角只保留 orb 最小的一条，并过滤 orb > 10°"""
@@ -233,12 +175,7 @@ def compute(name, year, month, day, hour, minute, city, lat=None, lng=None, tz=N
         fof_np, mapping_p, cared_p = project(data, placidus_house, cusps)
         fof_nw, mapping_w, cared_w = project(data, whole_sign_house, asc_lon)
 
-        # 凯龙兜底：引擎 swe.CHIRON 不可用时用 JPL（ctx 同一 UTC 瞬间，plan §5.4）
-        if "chiron" not in data.get("special_points", {}):
-            _jpl_chiron(data, ctx, asc_lon)
-
-        
-        # 重新检测相位格局（凯龙星已通过JPL加入special_points）
+        # 重新检测相位格局
         try:
             from adapter import _enhance_with_patterns
             from services.engine_adapter import strip_axis_patterns
@@ -287,19 +224,6 @@ def compute(name, year, month, day, hour, minute, city, lat=None, lng=None, tz=N
         }
 
     full = _calc_cache[token]
-    if cache_hit:
-        # 埋点改用新链单一真相 ctx/snapshot（退役 _get_timezone_for_city 旧 tz 源）
-        try:
-            _log_geo_observation(
-                "compute_result",
-                city.strip(),
-                lat=snapshot.lat_wgs84,
-                lng=snapshot.lng_wgs84,
-                tz=snapshot.tz_iana,
-                source="cache",
-            )
-        except Exception:
-            pass
     # 出生上下文真值：坐标/时区/UTC 偏移只有 snapshot+ctx 这一个来源，
     # 挂在 full 上供 _build_summary 输出给前端头部展示，前端不得自行推算。
     # 写在缓存命中判断之外，因为缓存里存的是引擎结果，ctx/snapshot 每次调用都新解析。

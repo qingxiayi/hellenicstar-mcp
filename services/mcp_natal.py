@@ -20,8 +20,10 @@ def search_birthplace(query: str) -> dict:
         return {"status": "invalid_input", "error": "地点关键词需为 2–100 个字符"}
     options = _search_city_options(query, limit=10, prefer_exact=True)
     result = {"status": "ok" if options else "not_found", "options": options}
-    if len(options) > 1 or any(o.get("region_verified") is False for o in options):
-        guidance = clarification(["location_id"], prompt="地点仍有多个候选或所填地区未核实，请确认地区后选择对应的 location_id。")
+    if len(options) > 1 or any(
+        o.get("match_basis") == "prefix_only" or o.get("region_verified") is False for o in options
+    ):
+        guidance = clarification(["location_id"], prompt="地点只有前缀匹配、仍有多个候选或所填地区未核实，请确认地区后选择对应的 location_id。")
         result.update({key: guidance[key] for key in ("required_fields", "clarification", "next_action")})
     elif not options:
         result["next_action"] = "refine_location_query"
@@ -71,6 +73,9 @@ def _input_error(exc: Exception) -> dict:
         from services.mcp_compat_utils import _serialize_candidate
         prefix = getattr(exc, "mcp_field_prefix", "")
         fields = ("fold",) if exc.status in {"ambiguous", "invalid_fold"} else BIRTH_FIELDS
+        if exc.status == "invalid_fold" and not exc.candidates:
+            return {"status": "invalid_fold", "error": exc.status_message,
+                    "next_action": "correct_input", "required_fields": [prefix + "fold"]}
         return clarification([prefix + field for field in fields],
                              prompt=exc.status_message, status=exc.status,
                              candidates=[_serialize_candidate(c) for c in exc.candidates])
@@ -98,7 +103,8 @@ def calculate_natal_data(*, year: int, month: int, day: int, hour: int,
                   "fold": fold},
         "birth_context": result["birth_context"],
         "settings": {"zodiac": "tropical", "house_system": house_system,
-                     "longitude_unit": "degrees_0_360", "coordinate_datum": "WGS84"},
+                     "longitude_unit": "degrees_0_360", "coordinate_datum": "WGS84",
+                     "node_model": "mean", "ephemeris": "swieph"},
         "planets": [
             {"key": p["key"], "name": p["cn"], "longitude": p["lon"],
              "sign": p["sign"], "house": p["house"],
@@ -404,7 +410,7 @@ def calculate_lots_data(*, year: int, month: int, day: int, hour: int,
 
 
 def _zr_period(p: dict) -> dict:
-    return {"level": p["level"], "sign": p["sign_cn"], "start": p["start"],
+    return {"level": p["level"], "sign": p["sign_cn"], "sign_key": p["sign"], "start": p["start"],
             "end": p["end"], "age_start": p["age_start"], "age_end": p["age_end"],
             "peak": p.get("peak"), "loosing_of_bond": p.get("is_lb", False),
             "is_current": p.get("is_current", False)}

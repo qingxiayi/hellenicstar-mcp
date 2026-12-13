@@ -14,7 +14,8 @@ Calculation concurrency and a finite queue are controlled by `MCP_COMPUTE_*` var
 They apply per worker and are not measured user-capacity guarantees. Keep one worker
 until you have measured the intended deployment's CPU and memory requirements.
 
-Chart URLs grant access to anyone holding the link. They expire after seven days.
+Chart URLs grant access to anyone holding the link. Each publication gets a fresh random URL that expires after seven days.
+Publishing the same image again does not extend or restore an older URL.
 The HTTP process sweeps expired files every minute and refuses expired reads;
 stopped processes cannot delete files until restarted. Do not cache `/mcp/` in the
 reverse proxy. The application sets `Cache-Control: no-store`.

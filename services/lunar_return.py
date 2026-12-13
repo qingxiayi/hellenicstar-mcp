@@ -10,7 +10,7 @@
 
 from datetime import date, datetime, timedelta, timezone
 from calendar import monthrange
-import swisseph as swe
+from services import swiss as swe
 
 from services.ephemeris_guard import apply_ephe_path
 from services.jones_pattern import calculate_jones_pattern

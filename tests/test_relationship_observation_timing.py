@@ -144,7 +144,7 @@ def test_progressed_pair_is_one_geometry_with_both_owners_and_can_be_disabled():
     assert off['contacts']==[c for c in rows if c not in pp]
 
 
-def test_real_timestamp_not_replaced_by_noon_and_true_nodes_not_renamed_mean():
+def test_real_timestamp_not_replaced_by_noon_and_mean_nodes_verified():
     import swisseph as swe
     from services.civil_time_resolver import _julian_day_ut
     from services.solar_arc_engine import TROPICAL_YEAR_DAYS
@@ -158,8 +158,8 @@ def test_real_timestamp_not_replaced_by_noon_and_true_nodes_not_renamed_mean():
     for who in ('a','b'):
         p=src['progressed'][who]
         assert p['progressed_jd_ut']==pytest.approx(p['birth_jd_ut']+(event-p['birth_jd_ut'])/TROPICAL_YEAR_DAYS)
-        assert p['points']['north_node']==body_position(swe.TRUE_NODE,p['progressed_jd_ut'])[0]
-        assert abs(p['points']['north_node']-body_position(swe.MEAN_NODE,p['progressed_jd_ut'])[0])>0.01
+        assert p['points']['north_node']==body_position(swe.MEAN_NODE,p['progressed_jd_ut'])[0]
+        assert abs(p['points']['north_node']-body_position(swe.TRUE_NODE,p['progressed_jd_ut'])[0])>0.01
 
 
 def test_month_input_drops_fast_transits_and_never_claims_entire_month():

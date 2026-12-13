@@ -9,7 +9,7 @@
 """
 
 from datetime import datetime
-import swisseph as swe
+from services import swiss as swe
 
 from services.ephemeris_guard import apply_ephe_path
 from fortuna_projection import whole_sign_house

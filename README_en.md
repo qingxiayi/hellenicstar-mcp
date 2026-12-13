@@ -38,7 +38,7 @@ client and granted permissions. PNG display requires MCP image-content support.
 Generated prose can contain incorrect coordinates, house assignments or aspects. Recompute and check the specific fields used in an interpretation.
 
 HellenicStar separates **Computation** from **Interpretation**:
-1. **Calculation Engine**: Uses Swiss Ephemeris (`pyswisseph`) with technique-specific true/mean node conventions and IANA civil-time handling. Registered regression checks and selected external comparisons are documented in [release evidence](docs/release-status.md); they do not certify every algorithm or input.
+1. **Calculation Engine**: Uses Swiss Ephemeris (`pyswisseph3` for positions and houses, `pyswisseph` for eclipse searches) with mean lunar nodes throughout (including legacy true_*_lunar_node fields) and IANA civil-time handling. Registered regression checks and selected external comparisons are documented in [release evidence](docs/release-status.md); they do not certify every algorithm or input.
 2. **Structured Fact Verification**: Registered calculation tools validate their output contracts and attach a `calculation_reference` to successful results. LLMs can call `verify_calculation_claims` or `verify_natal_claims` to audit their own draft against recomputed facts before presenting interpretations.
 3. **Local-First Deployment**: Calculations can run locally with coordinate input or an installed offline location database. Optional AMap lookup and remote HTTP deployment are also available. A connected AI client may send birth data and tool results to its model provider; local MCP execution alone does not guarantee that data stays on the computer.
 

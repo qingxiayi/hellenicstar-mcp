@@ -154,6 +154,9 @@ class CivilTimeResolver:
 
         # NORMAL：两 fold 偏移相同 → 此挂钟时间唯一存在
         if off0 == off1:
+            if fold == 1:
+                return CivilTimeResolution(ResolutionStatus.INVALID_FOLD,
+                                           message="该时刻没有重复，请省略 fold 或使用 0。")
             ctx = self._build_context(snapshot, year, month, day, hour, minute,
                                       zone, 0, ResolutionStatus.NORMAL)
             return CivilTimeResolution(ResolutionStatus.NORMAL, context=ctx)

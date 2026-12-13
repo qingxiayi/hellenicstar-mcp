@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 import math
 
-import swisseph as swe
+from services import swiss as swe
 
 
 ENGINE_VERSION = "true-solar-arc-1"

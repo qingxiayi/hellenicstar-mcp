@@ -19,7 +19,7 @@ Solar Return 扩展算法模块 —— 补上 NLM 框架中尚未实现的算法
   python3 solar_return_advanced.py   # 用姐姐 1976-02-01 09:50 北京实测 2026
 """
 
-import swisseph as swe
+from services import swiss as swe
 
 # ── 常量 ──────────────────────────────────────────────────
 
@@ -27,7 +27,7 @@ PLANET_NAMES = {
     swe.SUN: "太阳☉", swe.MOON: "月亮☽", swe.MERCURY: "水星☿",
     swe.VENUS: "金星♀", swe.MARS: "火星♂", swe.JUPITER: "木星♃",
     swe.SATURN: "土星♄", swe.URANUS: "天王星♅", swe.NEPTUNE: "海王星♆",
-    swe.PLUTO: "冥王星♇", swe.TRUE_NODE: "北交☊",
+    swe.PLUTO: "冥王星♇", swe.MEAN_NODE: "北交☊",
     -1: "凯龙⚷",  # swe.CHIRON 可能不是标准常量，用 id 判断
 }
 

@@ -10,6 +10,7 @@
 """
 import hashlib
 import os
+import threading
 
 import swisseph as swe
 
@@ -40,9 +41,10 @@ _GUARD_BODIES = [
 
 # provenance：随仓库提供的文件 -> 期望 SHA-256。
 EXPECTED_SHA256 = {
+    "swe_deltat.txt": "d0f098c1435f8ad0ea753b4dc1744d87fcd38c998b65740267b7c5e872e77e8e",
     "sepl_18.se1": "ca1393ceab3a44fbc895887cf789c68819ae6a1cbc9b22225872dbe4ccd99a66",
     "semo_18.se1": "1ca07bd67c24374d77226180c20a4f9996cba013697894810518e7eb582ca4f7",
-    "seas_18.se1": "5fd9c2aa1654e37c09a6aeb558076e795409b7dc4bd948ebc0faa7d4a7686b5b",
+    "seas_18.se1": "911a60ed2d706049dab426c03ebc58978fbef20ffd22f9ad957daa2a721e7d89",
 }
 
 # 自检探测年份位于随附文件覆盖范围内；不是覆盖下界。
@@ -53,10 +55,20 @@ class EphemerisModeError(RuntimeError):
     """要求 swieph 文件模式却检测到 Moshier / 缺文件 / hash 不符时抛出。"""
 
 
+_state = threading.local()
+
+
+def ensure_ephe_path():
+    """Set the data directory before the first time-dependent call on this thread."""
+    if getattr(_state, "path", None) != EPHE_PATH:
+        apply_ephe_path()
+
+
 def apply_ephe_path():
     """把 swe 的星历路径设成确定性 EPHE_PATH。引擎与自检共用同一入口。"""
     _ensure_path_pin()
     swe.set_ephe_path(EPHE_PATH)
+    _state.path = EPHE_PATH
     return EPHE_PATH
 
 
@@ -68,10 +80,8 @@ def apply_ephe_path():
 # （小行星），没有 sepl_18.se1（行星）和 semo_18.se1（月亮）——于是十大主行星
 # 请求 FLG_SWIEPH 却静默回退 Moshier，返回旗标里才看得出来。
 #
-# 不跟它抢最后一次调用，而是把我们的目录**追加**进它设的路径。Swiss Ephemeris
-# 接受多目录列表并按序查找（实测 ';' 与 ':' 都可），所以小行星仍从它的目录取，
-# 行星与月亮落到我们这份校验过 hash 的文件上，两边都满足。
-#
+# 始终先查验过的文件，避免第三方包内旧版凯龙星历覆盖本项目的数据。
+# 其他目录只补充项目未提供的文件。
 # 只在 os.pathsep 存在时用它，Windows 上是 ';'，Unix 上是 ':'，两者 swe 都认。
 _PATH_PINNED = False
 
@@ -88,10 +98,9 @@ def _pin_target(requested):
     if not requested:
         return EPHE_PATH
     parts = [p for p in str(requested).replace(";", os.pathsep).split(os.pathsep) if p]
-    if any(os.path.abspath(p) == os.path.abspath(EPHE_PATH) for p in parts):
-        target = str(requested)
-    else:
-        target = os.pathsep.join(parts + [EPHE_PATH])
+    checked = os.path.abspath(EPHE_PATH)
+    others = [p for p in parts if os.path.abspath(p) != checked]
+    target = os.pathsep.join([EPHE_PATH, *others])
     return target if len(os.fsencode(target)) <= _MAX_EPHE_PATH_BYTES else EPHE_PATH
 
 
@@ -138,11 +147,15 @@ def verify_ephemeris(strict=True, probe_year=GUARD_PROBE_YEAR):
     """
     apply_ephe_path()
     jd = swe.julday(probe_year, 1, 1, 0.0)
+    from services import swiss
     per_body = {}
     bad = []
     for name, pl in _GUARD_BODIES:
         try:
             _res, rflag = swe.calc_ut(jd, pl, swe.FLG_SWIEPH | swe.FLG_SPEED)
+            _, primary_flags = swiss.calc_ut(jd, pl)
+            if _mode_of(primary_flags) != "swieph":
+                bad.append(f"{name}=invalid_se3_mode")
             mode = _mode_of(rflag)
             per_body[name] = mode
             if mode != "swieph":
@@ -150,6 +163,16 @@ def verify_ephemeris(strict=True, probe_year=GUARD_PROBE_YEAR):
         except Exception as e:  # 缺文件时 swe 抛异常
             per_body[name] = "error:%s" % type(e).__name__
             bad.append("%s=error(%s)" % (name, str(e)[:80]))
+
+    # A thread that initialized Swiss Ephemeris before the path was pinned
+    # may keep its original Delta T table even when all file hashes match.
+    for year, seconds in ((2026, 69.261126), (2028, 69.710466)):
+        try:
+            actual_dt = swe.deltat(swe.julday(year, 10, 8, 4)) * 86400
+            if not abs(actual_dt - seconds) <= 1e-6:
+                bad.append(f"delta_t_{year}=mismatch")
+        except swe.Error:
+            bad.append(f"delta_t_{year}=unavailable")
 
     files = {}
     for fname, expected in EXPECTED_SHA256.items():
@@ -165,6 +188,7 @@ def verify_ephemeris(strict=True, probe_year=GUARD_PROBE_YEAR):
 
     info = {
         "pyswisseph_version": getattr(swe, "version", "?"),
+        "position_engine_version": swiss.version,
         "ephe_path": EPHE_PATH,
         "probe_year": probe_year,
         "per_body_mode": per_body,
@@ -176,7 +200,7 @@ def verify_ephemeris(strict=True, probe_year=GUARD_PROBE_YEAR):
             "星历完整性自检失败（要求 swieph 文件模式）: "
             + "; ".join(bad)
             + " | ephe_path=" + EPHE_PATH
-            + " | 修复: 确认该目录下有 sepl_18/semo_18/seas_18.se1 且 hash 匹配"
+            + " | 修复: 确认该目录下有 sepl_18/semo_18/seas_18.se1 和 swe_deltat.txt 且 hash 匹配"
             + "（见 ephe/PROVENANCE.md）"
         )
     return info

@@ -502,8 +502,17 @@ def domain_checks(tool,d,args):
         aspect_geometry(c['aspects'],positions,'/chart/aspects')
     elif family=='relationship':
         require(d['settings']['orb_profile']==args.get('orb_profile','greene'),'/settings/orb_profile','orb_profile_matches_input')
-        cusp_list(d['composite_chart']['house_cusps'],'/composite_chart/house_cusps')
         comp=d['composite_chart']
+        status=d['settings']['composite_house_status']
+        if status == 'ok':
+            cusp_list(comp['house_cusps'],'/composite_chart/house_cusps')
+            require(len(comp['planet_houses'])>=10,'/composite_chart/planet_houses','composite_overlays_present')
+            for k,v in comp['planet_houses'].items(): house(v,'/composite_chart/planet_houses/'+k)
+        else:
+            require(status in ('ambiguous','invalid_order','axis_mismatch'),
+                    '/settings/composite_house_status','known_composite_house_status')
+            require(comp['house_cusps']==[] and comp['planet_houses']=={},
+                    '/composite_chart','unavailable_houses_omitted')
         positions={k:v['longitude'] for k,v in {**comp['planets'],**comp['axes']}.items()}
         aspect_geometry(comp['aspects'],positions,'/composite_chart/aspects')
         for field in ('a_planets_in_b_houses','b_planets_in_a_houses'):

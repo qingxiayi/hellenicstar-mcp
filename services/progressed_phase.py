@@ -15,7 +15,7 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
-import swisseph as swe
+from services import swiss as swe
 
 from services.ephemeris_guard import EphemerisModeError, apply_ephe_path, _mode_of
 from services.solar_arc_engine import TROPICAL_YEAR_DAYS, MAX_SUPPORTED_AGE

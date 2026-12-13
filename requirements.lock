@@ -89,6 +89,7 @@ pygments==2.21.0
     # via pytest
 pyjwt==2.15.1
     # via mcp
+pyswisseph3==0.1.1
 pyswisseph==2.10.3.2
     # via
     #   -r requirements.txt

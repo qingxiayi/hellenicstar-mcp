@@ -7,7 +7,7 @@ from typing import Dict, List, Tuple, Optional, Any
 import math
 import os
 from itertools import combinations
-import swisseph as swe
+from services import swiss as swe
 
 try:
     from zoneinfo import ZoneInfo
@@ -2821,14 +2821,14 @@ class NatalChartCalculator:
         speeds = {}
         if jd is not None:
             try:
-                import swisseph as _swe
+                from services import swiss as _swe
                 _flags = _swe.FLG_SWIEPH | _swe.FLG_SPEED
                 for _pn, _sid in _SWE_IDS.items():
                     _res = _swe.calc_ut(jd, _sid, _flags)
                     speeds[_pn] = _res[0][3]
-                # 南交点速度与北交点方向相反
+                # 固定平移 180° 不改变有符号角速度
                 if 'true_north_lunar_node' in speeds:
-                    speeds['true_south_lunar_node'] = -speeds['true_north_lunar_node']
+                    speeds['true_south_lunar_node'] = speeds['true_north_lunar_node']
             except Exception:
                 speeds = {}
 
@@ -3660,8 +3660,7 @@ class NatalChartCalculator:
             if resolved is not None:
                 lat = float(resolved["lat"])
                 lng = float(resolved["lng"])
-                # 数字偏移 → 复用下方「float UTC offset」分支：tz_str="UTC" + UTC 挂钟，
-                # 与 swisseph 同喂同一个 UTC 瞬间（plan §5.3 单一瞬间不变量）。
+                # Use the resolved offset, including historical seconds.
                 tz_raw = float(resolved["utc_offset"])
                 _coords_ok = True
             elif lookup_city in self.CITY_COORDINATES:
@@ -3673,153 +3672,34 @@ class NatalChartCalculator:
             else:
                 _coords_ok = False
 
-            if _coords_ok:
-                from datetime import datetime as _dtc, timedelta as _tdc
-
-                # ── float UTC offset（前端直接传 tz 数字，如 2.0 = UTC+2）──
-                if isinstance(tz_raw, (int, float)):
-                    dst_offset  = float(tz_raw)
-                    base_offset = dst_offset   # 前端已含夏令时，无需二次调整
-                    tz_str      = "UTC"        # kerykeion 用 UTC 模式，输入时间转为 UTC
-                    # 将本地时间转换为 UTC（减去偏移）
-                    _base_dt = _dtc(year, month, day, hour, minute)
-                    _adj_dt  = _base_dt - _tdc(hours=dst_offset)
-                    adj_year, adj_month, adj_day = _adj_dt.year, _adj_dt.month, _adj_dt.day
-                    adj_hour   = _adj_dt.hour
-                    adj_minute = _adj_dt.minute
-                else:
-                    # ── 正常 IANA 时区字符串路径 ──
-                    tz_str = tz_raw
-                    # 夏令时调整：kerykeion 不自动处理历史夏令时
-                    # _parse_timezone_offset 已含 zoneinfo 精确计算，直接用
-                    # 目的：把用户输入的本地时间转换为 kerykeion 需要的「无夏令时本地时间」
-                    dst_offset = self._parse_timezone_offset(tz_str, year, month, day, hour, minute)
-                    # 标准时偏移（无夏令时）：
-                    # 北半球取1月，南半球（澳洲/新西兰/南美/南非）取7月
-                    # 避免用夏令时期间的月份算"标准时"
-                    try:
-                        from datetime import datetime as _dt
-                        _south = tz_str.startswith(("Australia/", "Pacific/Auckland",
-                                                   "America/Argentina", "America/Santiago",
-                                                   "America/Sao_Paulo", "America/Montevideo",
-                                                   "Africa/Johannesburg"))
-                        _std_month = 7 if _south else 1
-                        _std_dt = _dt(year, _std_month, 1, 12, 0, tzinfo=ZoneInfo(tz_str))
-                        base_offset = _std_dt.utcoffset().total_seconds() / 3600
-                    except Exception:
-                        base_offset = dst_offset  # 兜底：无需调整
-                    # 处理跨日（adj_hour 可能为负或>=24）
-                    _base_dt = _dtc(year, month, day, hour, minute)
-                    _delta_h = dst_offset - base_offset
-                    _adj_dt  = _base_dt - _tdc(hours=_delta_h)
-                    adj_year, adj_month, adj_day = _adj_dt.year, _adj_dt.month, _adj_dt.day
-                    adj_hour   = _adj_dt.hour
-                    adj_minute = _adj_dt.minute
-
-                # 李孟浩项目：创建星盘（kerykeion 3.x/5.x 兼容）
-                try:
-                    from kerykeion import KrInstance
-                    subject = KrInstance(
-                        "", adj_year, adj_month, adj_day, adj_hour, adj_minute,
-                        lng=lng, lat=lat, tz_str=tz_str,
-                        geonames_username="local_cache", online=False,
-                        houses_system_identifier=house_system_spec(house_system).code.decode().replace("E", "A"),
-                    )
-                except ImportError:
-                    from kerykeion import AstrologicalSubjectFactory
-                    from services.house_systems import house_system_spec
-                    subject = AstrologicalSubjectFactory.from_birth_data(
-                        "", adj_year, adj_month, adj_day, adj_hour, adj_minute,
-                        lng=lng, lat=lat, tz_str=tz_str,
-                        geonames_username="local_cache", online=False,
-                        houses_system_identifier=house_system_spec(house_system).code.decode().replace("E", "A"),
-                    )
-            else:
-                # 城市不在本地坐标库中
-                return {
-                    "status": "error",
-                    "message": f"找不到「{city}」的坐标数据，请尝试输入所在地级市或省会城市（如「成都」「长沙」等）。"
-                }
-
-
-            # 使用swisseph计算四轴和宫位
-            # 直接用我们自己算好的 dst_offset，不信任 subject.tz_str
-            # （kerykeion 可能用经纬度反查 geonames 覆盖传入的 tz_str）
-            tz_offset = dst_offset
-
-            # 使用swisseph计算四轴和宫位（传入正确时区偏移）
+            if not _coords_ok:
+                return {"status": "error", "message": f"找不到「{city}」的坐标数据，请尝试输入所在地级市或省会城市（如「成都」「长沙」等）。"}
+            tz_offset = (float(tz_raw) if isinstance(tz_raw, (int, float))
+                         else self._parse_timezone_offset(tz_raw, year, month, day, hour, minute))
             houses_result = self.calculate_houses(year, month, day, hour, minute, lat, lng, tz_offset, house_system)
             cusps = houses_result["cusps"]
             axes = houses_result["axes"]
 
-            # 提取行星信息
-            planets = {}
-            for planet_name in ["sun", "moon", "mercury", "venus", "mars",
-                               "jupiter", "saturn", "uranus", "neptune", "pluto"]:
-                planet_obj = getattr(subject, planet_name, None)
-                if planet_obj:
-                    planet_info = self.get_planet_info(planet_obj)
-                    # 计算宫位
-                    if planet_info:
-                        planet_info["house"] = self.get_planet_house(planet_info["longitude"], cusps)
-                        planets[planet_name] = planet_info
+            # Use the same instant and ephemeris for natal and moving points.
+            from services.transit_utils import body_position
+            jd = houses_result["jd"]
 
-            # 特殊点
-            special_points = {}
-            # ── 北交点：直接用 swisseph TRUE_NODE，精度高于 kerykeion 封装 ──
-            try:
-                import swisseph as swe
-                utc_time_node = (hour - tz_offset) + minute / 60.0
-                jd_node = swe.julday(year, month, day, utc_time_node)
-                node_result = swe.calc_ut(jd_node, swe.MEAN_NODE)
-                node_lon = node_result[0][0]
-                node_retrograde = node_result[0][3] < 0  # 速度为负 = 逆行
-                node_sign_num = int(node_lon // 30)
-                node_sign = self.ZODIAC_ABBRS[node_sign_num]
-                special_points["true_north_lunar_node"] = {
-                    "sign": node_sign,
-                    "sign_zh": self.SIGNS_ZH.get(node_sign, node_sign),
-                    "position": node_lon - node_sign_num * 30,
-                    "longitude": node_lon,
-                    "retrograde": node_retrograde,
-                    "house": self.get_planet_house(node_lon, cusps)
-                }
-            except Exception as e:
-                # swisseph 失败则回退 kerykeion
-                print(f"Warning: swisseph TRUE_NODE failed, falling back to kerykeion: {e}")
-                for point_name in ["true_north_lunar_node"]:
-                    point_obj = getattr(subject, "true_north_lunar_node", None)
-                    if point_obj is None:
-                        point_obj = subject.get("true_node") if hasattr(subject, 'get') else getattr(subject, "true_node", None)
-                    if point_obj:
-                        point_info = self.get_planet_info(point_obj)
-                        if point_info:
-                            point_info["house"] = self.get_planet_house(point_info["longitude"], cusps)
-                            special_points[point_name] = point_info
-
-            # 手动用瑞士星历表计算凯龙星（swe.CHIRON = 15）
-            try:
-                import swisseph as swe
-                # 计算儒略日（jd 在函数体内未定义，需要在此计算）
-                utc_hour = hour - tz_offset
-                utc_time = utc_hour + minute / 60.0
-                jd = swe.julday(year, month, day, utc_time)
-                chiron_result = swe.calc_ut(jd, swe.CHIRON)
-                chiron_lon = chiron_result[0][0] if chiron_result and len(chiron_result) > 0 else 0
-                chiron_retrograde = chiron_result[0][3] < 0 if chiron_result and len(chiron_result) > 0 else False
-                sign_num = int(chiron_lon // 30)
+            def point(body):
+                longitude, speed = body_position(body, jd)
+                sign_num = int(longitude // 30)
                 sign = self.ZODIAC_ABBRS[sign_num]
-                position = chiron_lon - (sign_num * 30)
-                special_points["chiron"] = {
-                    "sign": sign,
-                    "sign_zh": self.SIGNS_ZH.get(sign, sign),
-                    "position": position,
-                    "longitude": chiron_lon,
-                    "retrograde": chiron_retrograde,
-                    "house": self.get_planet_house(chiron_lon, cusps)
+                return {
+                    "sign": sign, "sign_zh": self.SIGNS_ZH.get(sign, sign),
+                    "position": longitude - sign_num * 30, "longitude": longitude,
+                    "retrograde": speed < 0, "house": self.get_planet_house(longitude, cusps)
                 }
-            except Exception as e:
-                print(f"Warning: Failed to calculate Chiron: {e}")
+
+            planets = {name: point(getattr(swe, name.upper())) for name in (
+                "sun", "moon", "mercury", "venus", "mars", "jupiter",
+                "saturn", "uranus", "neptune", "pluto"
+            )}
+            special_points = {"true_north_lunar_node": point(swe.MEAN_NODE),
+                              "chiron": point(swe.CHIRON)}
 
             # 计算南交点（北交点相对180度）
             if "true_north_lunar_node" in special_points:
@@ -3842,7 +3722,6 @@ class NatalChartCalculator:
 
             # 李孟浩项目：手算福点(Pars_Fortunae) 和 精神点(Pars_Spiritus)
             # kerykeion 3.1.1 不支持 active_points，改用 swisseph 公式
-            import swisseph as swe
             sun_lon = planets["sun"]["longitude"]
             moon_lon = planets["moon"]["longitude"]
             asc_lon = axes["ascendant"]["longitude"]

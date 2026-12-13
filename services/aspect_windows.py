@@ -14,7 +14,7 @@ dev(t)=0（精确成相），这里解 |dev(t)|=orb（进出容许度边界）�
 """
 from functools import lru_cache
 
-import swisseph as swe
+from services import swiss as swe
 
 from services import transit_utils as tu
 from services.sky_now import _ACTIVE_ORB_BY_ANGLE, _CHIRON_ORB

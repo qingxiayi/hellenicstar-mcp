@@ -179,5 +179,6 @@ def calculation_envelope(tool: str, arguments: dict) -> dict:
         "schema_version": SCHEMA_VERSION,
         "tool": tool,
         "versions": get_version_info(),
+        "lunar_node_policy": "mean",
         "provenance": declared_provenance(tool, arguments),
     }

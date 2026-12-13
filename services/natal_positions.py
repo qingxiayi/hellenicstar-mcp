@@ -2,7 +2,7 @@
 from copy import deepcopy
 
 from services.calculator import (
-    _LRUCache, _ctx_token, _dedup_aspects, _extract_svg_data, _jpl_chiron,
+    _LRUCache, _ctx_token, _dedup_aspects, _extract_svg_data,
     resolve_birth_context, PLANET_CN, SIGN_CN,
 )
 from services.engine_adapter import calc_from_context
@@ -21,8 +21,6 @@ def calculate_positions(year, month, day, hour, minute, location_id, house_syste
     # Preflight returns domain errors before the legacy engine's error envelope.
     frame = calculate_houses(ctx.julian_day_ut, snap.lat_wgs84, snap.lng_wgs84, house_system)
     data = calc_from_context(ctx, country_code=snap.country_code or 'CN', house_system=house_system)
-    if 'chiron' not in data.get('special_points', {}):
-        _jpl_chiron(data, ctx, frame.ascmc[0])
     rows = []
     sources = [(key, PLANET_CN[key], p) for key, p in data['planets'].items() if key in PLANET_CN]
     special = data['special_points']
@@ -37,7 +35,7 @@ def calculate_positions(year, month, day, hour, minute, location_id, house_syste
             sources.append((key, label, special[source]))
     for key_name, label, point in sources:
         lon = point['longitude']
-        rows.append(dict(key=key_name, cn=label, lon=round(lon, 4),
+        rows.append(dict(key=key_name, cn=label, lon=round(lon, 4) % 360,
                          sign=SIGN_CN.get(point['sign'], point['sign']),
                          house=frame.house_of(lon), retrograde=point.get('retrograde', False)))
     axes = {short: {'sign_zh': data['axes'][long]['sign_zh'], 'lon': data['axes'][long]['longitude']}

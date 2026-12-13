@@ -19,8 +19,11 @@ def test_node_axis_is_separate_and_legacy_geometry_stays_unchanged(birth):
     for field in ('focus_selection','core_structures','global_distribution','planet_profiles'):
         assert a[field]==b[field],field
     extra=b['supplementary_contacts']
-    assert extra['status']=='available' and extra['node_model']=='true'
+    assert extra['status']=='available' and extra['node_model']=='mean'
     assert set(extra['points'])=={'north_node','south_node'}
+    if birth['lat'] > 70:
+        # Astrodienst swetest, 2000-06-21 10:00 UTC, mean node (p=m).
+        assert extra['points']['north_node']['longitude'] == pytest.approx(115.9365978, abs=.00005)
     assert extra['contacts']
     assert len({r['planet'] for r in extra['contacts']})==len(extra['contacts'])
     for contact in extra['contacts']:
@@ -83,7 +86,7 @@ def test_real_tool_new_fact_verification_and_tamper_rejection():
         assert data['status']=='ok'
         path='/supplementary_contacts/points/north_node/longitude'
         out=await m.verify_calculation_claims(reference=m.CalculationReference(**data['calculation_reference']),
-            claims=[m.CalculationClaim(quote='true node',path=path,value=data['supplementary_contacts']['points']['north_node']['longitude'])])
+            claims=[m.CalculationClaim(quote='mean node',path=path,value=data['supplementary_contacts']['points']['north_node']['longitude'])])
         assert out['claims'][0]['verdict']=='supported'
         context=data['planet_profiles']['jupiter']['triplicity_context']
         identity=await m.verify_calculation_claims(reference=m.CalculationReference(**data['calculation_reference']),

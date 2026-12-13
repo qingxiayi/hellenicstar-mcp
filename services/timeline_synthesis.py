@@ -12,17 +12,17 @@ import re
 from importlib.metadata import version
 from zoneinfo import ZoneInfo
 
-import swisseph as swe
+from services import swiss as swe
 
 from services.ephemeris_guard import apply_ephe_path, EXPECTED_SHA256
 from services.solar_arc_engine import MAX_SUPPORTED_AGE, TROPICAL_YEAR_DAYS
 
 
-ENGINE_VERSION = "timeline-synthesis-4"
+ENGINE_VERSION = "timeline-synthesis-5"
 MAX_SPAN_YEARS = 3
 SECONDARY_SCAN_DAYS = 7  # civil days for planets other than the Moon
 SECONDARY_MOON_SCAN_DAYS = 1  # resolves a short exit and re-entry within a week
-SECONDARY_ROOT_TOLERANCE_DAYS = 1 / 1440  # one civil minute
+SECONDARY_ROOT_TOLERANCE_DAYS = 0.1 / 86400  # one tenth of a civil second
 RESONANCE_WINDOW_DAYS = 30
 TECHNIQUE_PRIORITY = {
     "firdaria": 0,
@@ -77,7 +77,7 @@ def _event(technique: str, nature: str, weight: str, when: datetime,
         "date": local.date().isoformat(),
         "exact_utc": utc.isoformat(timespec="seconds").replace("+00:00", "Z"),
         "local_at": local.isoformat(timespec="seconds"),
-        "time_precision": "minute" if technique == "secondary_progressions" else "second",
+        "time_precision": "second",
         "focus": focus,
         "source": source,
     }
@@ -161,8 +161,7 @@ def _secondary_events(events: list, snapshot, start: datetime, end: datetime,
 
     The longitude source and day-for-a-year scale are the existing secondary
     progressions engine. The Moon uses a one-day civil grid, other planets a
-    seven-day grid; bisection resolves crossings to one civil minute. Tangencies
-    without a sign change inside one grid interval remain outside this MVP.
+    seven-day grid. Split stations before refining to a tenth of a civil second.
     """
     from services.secondary_progressions import PLANET_DEFS
     from services import transit_natal
@@ -179,11 +178,10 @@ def _secondary_events(events: list, snapshot, start: datetime, end: datetime,
     prog_lo = birth_jd + (lo - birth_jd) / TROPICAL_YEAR_DAYS
     prog_hi = birth_jd + (hi - birth_jd) / TROPICAL_YEAR_DAYS
 
+    from services import transit_utils
+
     def position(body_id: int, jd: float) -> float:
-        values, flags = swe.calc_ut(jd, body_id, swe.FLG_SWIEPH)
-        if not flags & swe.FLG_SWIEPH or flags & swe.FLG_MOSEPH:
-            raise ValueError("次限扫描未使用 Swiss 星历文件")
-        return values[0] % 360.0
+        return transit_utils.body_lon(body_id, jd)
 
     def signed(lon: float, target: float) -> float:
         return (lon - target + 180) % 360 - 180
@@ -192,6 +190,10 @@ def _secondary_events(events: list, snapshot, start: datetime, end: datetime,
         a, b = jd_a, jd_b
         fa = signed(position(body_id, a), target)
         fb = signed(position(body_id, b), target)
+        if abs(fa) <= 1e-10:
+            return a
+        if abs(fb) <= 1e-10:
+            return b
         if fa * fb > 0 or abs(fa - fb) >= 180:
             return None
         for _ in range(32):
@@ -208,12 +210,10 @@ def _secondary_events(events: list, snapshot, start: datetime, end: datetime,
     for planet, body_id in PLANET_DEFS:
         step = (SECONDARY_MOON_SCAN_DAYS if planet == "moon"
                 else SECONDARY_SCAN_DAYS) / TROPICAL_YEAR_DAYS
-        prior_jd = prog_lo
-        prior_lon = position(body_id, prior_jd)
+        samples = transit_utils._sample_times(prog_lo, prog_hi, step * 1440)
+        times, lons = transit_utils.station_grid(lambda t: transit_utils.body_position(body_id, t), samples)
         seen = set()
-        while prior_jd < prog_hi:
-            next_jd = min(prior_jd + step, prog_hi)
-            next_lon = position(body_id, next_jd)
+        for prior_jd, next_jd, prior_lon, next_lon in zip(times, times[1:], lons, lons[1:]):
             targets = []
             if planet in ("sun", "moon"):
                 for index in range(12):
@@ -224,7 +224,8 @@ def _secondary_events(events: list, snapshot, start: datetime, end: datetime,
                         targets.append(((natal_lon + direction * angle) % 360,
                                         "exact_aspect", natal_key, angle))
             for target_lon, nature, natal_key, angle in targets:
-                if signed(prior_lon, target_lon) * signed(next_lon, target_lon) > 0:
+                dl, dr = signed(prior_lon, target_lon), signed(next_lon, target_lon)
+                if min(abs(dl), abs(dr)) > 1e-10 and dl * dr > 0:
                     continue
                 root = roots(body_id, target_lon, prior_jd, next_jd)
                 if root is None:
@@ -234,7 +235,7 @@ def _secondary_events(events: list, snapshot, start: datetime, end: datetime,
                     continue
                 seen.add(key)
                 civil_jd = birth_jd + (root - birth_jd) * TROPICAL_YEAR_DAYS
-                at = _utc_from_jd(civil_jd)
+                at = transit_utils.utc_datetime_at_second(civil_jd)
                 if not start <= at.astimezone(zone) < end:
                     continue
                 if nature == "sign_ingress":
@@ -248,7 +249,6 @@ def _secondary_events(events: list, snapshot, start: datetime, end: datetime,
                               "longitude": round(target_lon, 6)}
                 events.append(_event("secondary_progressions", nature, "exact",
                                      at, zone, focus, source))
-            prior_jd, prior_lon = next_jd, next_lon
 
 
 def _transit_events(events: list, snapshot, start: datetime, end: datetime,
@@ -445,7 +445,8 @@ def compute_timeline_synthesis(natal: dict, birth: dict, target_year: int | None
                      "timezone": zone.key, "interval_semantics": "start_inclusive_end_exclusive",
                      "secondary_scan_days": SECONDARY_SCAN_DAYS,
                      "secondary_moon_scan_days": SECONDARY_MOON_SCAN_DAYS,
-                     "secondary_root_tolerance_civil_minutes": 1,
+                     "secondary_root_tolerance_civil_minutes": SECONDARY_ROOT_TOLERANCE_DAYS * 1440,
+                     "secondary_root_tolerance_civil_seconds": SECONDARY_ROOT_TOLERANCE_DAYS * 86400,
                      "resonance_window_days": RESONANCE_WINDOW_DAYS,
                      "transit_planets": list(_TRANSIT_PLANETS),
                      "transit_natal_planets": list(_NATAL_PLANETS),
@@ -466,7 +467,7 @@ def compute_timeline_synthesis(natal: dict, birth: dict, target_year: int | None
                          "clipped_to_query": True,
                          "unknown_boundaries": "null_with_search_or_birth_limit_status",
                      },
-                     "pyswisseph_package_version": version("pyswisseph"),
+                     "pyswisseph_package_version": version("pyswisseph3"),
                      "pyswisseph_version": swe.version,
                      "ephemeris_expected_sha256": dict(EXPECTED_SHA256)},
         "event_count": len(events), "events": events,

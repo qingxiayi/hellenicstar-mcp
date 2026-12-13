@@ -257,7 +257,7 @@ def test_repeated_birth_hour_sets_only_the_birth_boundary(fold, utc_hour):
 @pytest.mark.parametrize("direction", [-1, 1])
 def test_fixed_target_on_shared_sample_only_counts_once(monkeypatch, direction):
     from services import transit_utils
-    monkeypatch.setattr(transit_utils, "body_lon", lambda body, t: (direction * (t - 16)) % 360)
+    monkeypatch.setattr(transit_utils, "body_position", lambda body, t: ((direction * (t - 16)) % 360, direction))
     # Include a zero-degree crossing exactly between two 32-sample blocks.
     hits = transit_utils.all_exact_to_fixed_in_window(0, {"asc": 0}, [0], 0, 32)
     assert hits == [(16., "asc", 0.)]

@@ -5,7 +5,9 @@ mundane-position correction). Failures are explicit: never substitute a system.
 """
 from dataclasses import dataclass
 import math
-import swisseph as swe
+from services import swiss as swe
+
+from services.ephemeris_guard import ensure_ephe_path
 
 
 class HouseCalculationError(ValueError):
@@ -64,6 +66,11 @@ def house_of(longitude, cusps):
     if not math.isfinite(longitude):
         raise ValueError('行星黄经必须是有限数值')
     lon = longitude % 360
+    # Independent midpoint and antipode calculations differ by a few ulps.
+    # Resolve numerical equality before testing the preceding interval.
+    for i, cusp in enumerate(cusps):
+        if abs(math.remainder(lon - cusp, 360)) <= 1e-12:
+            return i + 1
     for i, cusp in enumerate(cusps):
         width = (cusps[(i + 1) % 12] - cusp) % 360
         if (lon - cusp) % 360 < width:
@@ -96,6 +103,8 @@ def calculate_houses(jd_ut, latitude, longitude, system='placidus'):
         raise ValueError('时刻与坐标必须是有限数值')
     if not -90 < latitude < 90 or not -180 <= longitude <= 180:
         raise ValueError('宫位计算需要有效经纬度，且不能位于地理极点')
+    # Even houses() can initialize the thread's persistent Delta T table.
+    ensure_ephe_path()
     try:
         return _frame(system, swe.houses(jd_ut, latitude, longitude, spec.code))
     except swe.Error as exc:

@@ -14,7 +14,7 @@
 """
 
 from datetime import date, datetime
-import swisseph as swe
+from services import swiss as swe
 
 from services.ephemeris_guard import apply_ephe_path
 from services.solar_arc_engine import TROPICAL_YEAR_DAYS, MAX_SUPPORTED_AGE

@@ -46,13 +46,7 @@ def motion_grid(position, lo, hi, step):
     times = [lo]
     while times[-1] < hi:
         times.append(min(times[-1] + step, hi))
-    stations = []
-    for a, b in zip(times, times[1:]):
-        sa, sb = position(a)[1], position(b)[1]
-        if sa * sb < 0:
-            stations.append(_bisect(lambda jd: position(jd)[1], a, b))
-    times = sorted(set(times + stations))
-    return times, [position(t)[0] for t in times]
+    return transit_utils.station_grid(position, times)
 
 
 def _index_motion_grid(times, longitudes):
