@@ -113,7 +113,7 @@ def test_partial_day_and_whole_day_find_the_same_minute(mo, day, lng, years, utc
 def test_real_fraction_of_a_second_before_midnight_stays_on_previous_day():
     from hellenicstar_core.saturn_jupiter_transits import _jd_to_local_date, _jd_to_utc_iso
 
-    before = _jd("2026-01-01T22:59:59.8+00:00")
+    before = _jd("2026-01-01T22:59:59.800+00:00")
     midnight = _jd("2026-01-01T23:00:00+00:00")
     assert _jd_to_local_date(before, PARIS) == "2026-01-01"
     assert _jd_to_local_date(midnight, PARIS) == "2026-01-02"

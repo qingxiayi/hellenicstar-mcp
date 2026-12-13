@@ -50,7 +50,7 @@ def test_orb_exit_before_sunset(stamp, place, progress):
 def test_window_matches_shared_calculation_without_mutating_cache():
     from services.aspect_windows import aspect_groups, unique_aspects
     stamp = "2026-01-01T15:56:32Z"
-    t = datetime.fromisoformat(stamp).timestamp() / 86400 + 2440587.5
+    t = datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp() / 86400 + 2440587.5
     args = (t, 48.8566, 2.3522)
     original = unique_aspects(aspect_groups(*args))
     source = next(a for a in original if {a["p1"], a["p2"]} == {"neptune", "pars_spiritus"})
