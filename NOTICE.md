@@ -11,6 +11,8 @@ under that option. The upstream notice is preserved in `ephe/LICENSE.txt`.
 Sources: https://github.com/aloistr/swisseph and https://github.com/astrorigin/pyswisseph.
 File hashes and local runtime checks are documented in `ephe/PROVENANCE.md`.
 
+The bundled calculation wheel also includes sepl_24.se3 for the UT coverage boundary. See shared-core/hellenicstar_core/ephe/LICENSE.txt and shared-core/UPSTREAM-NOTICE.md.
+
 ## Kerykeion
 
 Kerykeion is used for planetary chart calculations under its AGPL license.

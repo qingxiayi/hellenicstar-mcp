@@ -24,6 +24,7 @@ ALIASES = dict(zip(('太阳','月亮','水星','金星','火星','木星','土�
 NAMES = {0:'合相',30:'半六合',45:'半刑',60:'六合',90:'刑',120:'拱',135:'补八分',150:'梅花',180:'冲'}
 TIME_TOL = 0.05 / 86400
 ANGLE_TOL = 1e-7
+LAST_UTC_YEAR = 2399
 
 
 def canonical(name):
@@ -62,7 +63,7 @@ def scan(planet_a, planet_b, start_date, end_date, aspects=None, mode='exact',
     start, end = date.fromisoformat(start_date), date.fromisoformat(end_date)
     if start.isoformat()!=start_date or end.isoformat()!=end_date:
         raise ValueError('Dates must use YYYY-MM-DD')
-    if start > end or start.year < 1800 or end.year > 2399 or (end-start).days > 200*366:
+    if start > end or start.year < 1800 or end.year > LAST_UTC_YEAR or (end-start).days > 200*366:
         raise ValueError('Require ordered dates within 1800–2399, at most 200 years per request')
     angles = [0,60,90,120,180] if aspects is None else aspects
     if not angles or len(angles)>32 or any(type(v) not in (int,float) or not math.isfinite(v) or not 0<=v<=180 for v in angles):
@@ -76,6 +77,9 @@ def scan(planet_a, planet_b, start_date, end_date, aspects=None, mode='exact',
     lo = swe.julday(start.year,start.month,start.day,0)
     stop = end+timedelta(days=1)
     hi = swe.julday(stop.year,stop.month,stop.day,0)
+    # Keep hi as the exclusive range/window boundary. On the final supported
+    # day the next midnight cannot be sampled, so end the mesh one JD ulp earlier.
+    sample_stop = math.nextafter(hi, lo) if stop.year > LAST_UTC_YEAR else hi
     @lru_cache(maxsize=4096)
     def pos(t):
         x, vx = tu.body_position(BODIES[a],t)
@@ -100,8 +104,8 @@ def scan(planet_a, planet_b, start_date, end_date, aspects=None, mode='exact',
     previous = first
     t = lo
     sample_count=0
-    while t < hi:
-        right=min(t+step,hi)
+    while t < sample_stop:
+        right=min(t+step,sample_stop)
         mid=(t+right)/2
         points=[t,mid,right]
         stations=set()

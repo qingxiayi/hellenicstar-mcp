@@ -5,6 +5,7 @@ The book supplies observation actions; numerical policy is caller/engine owned.
 """
 from copy import deepcopy
 from calendar import monthrange
+from hellenicstar_core.iso_time import parse_iso_datetime
 from datetime import datetime, timedelta, timezone
 from itertools import combinations
 import math
@@ -18,7 +19,7 @@ def parse_instant(value, field):
     if not isinstance(value, str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}:\d{2})', value):
         raise ValueError(f'{field} requires an ISO timestamp with an explicit UTC offset')
     try:
-        return datetime.fromisoformat(value.replace('Z', '+00:00')).astimezone(timezone.utc)
+        return parse_iso_datetime(value).astimezone(timezone.utc)
     except OverflowError:
         raise ValueError(f'{field} is outside the supported calendar range') from None
 

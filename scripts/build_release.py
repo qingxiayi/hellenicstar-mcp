@@ -25,6 +25,10 @@ def source_files():
             continue
         if rel.parts[0] == 'docs' and path.name.startswith('prelaunch-audit-'):
             continue
+        if rel.parts[0] == 'shared-core':
+            if path.suffix in {'.py', '.toml', '.md', '.txt', '.se3', '.in'} or path.name == 'LICENSE':
+                yield path, rel
+            continue
         if len(rel.parts) == 1:
             if path.name in ROOT_FILES or path.suffix == '.py':
                 yield path, rel
@@ -36,6 +40,13 @@ def main():
     target = ROOT / 'dist' / 'hellenicstar-mcp-source.tar.gz'
     target.parent.mkdir(parents=True, exist_ok=True)
     files = list(source_files())
+    # The one pinned runtime dependency travels with the source release.
+    # No recursive vendor directory or arbitrary binary extensions are accepted.
+    if (ROOT / "core_release.py").is_file():
+        import runpy
+        pin = runpy.run_path(str(ROOT / "core_release.py"))
+        wheel = pin["checked_wheel"](ROOT)
+        files.append((wheel, wheel.relative_to(ROOT)))
     checksums = {str(rel): hashlib.sha256(path.read_bytes()).hexdigest() for path, rel in files}
     with tarfile.open(target, 'w:gz') as archive:
         for path, rel in files:

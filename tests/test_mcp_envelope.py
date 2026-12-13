@@ -88,7 +88,11 @@ def test_new_family_registrations_have_real_source_anchors():
     from services.mcp_envelope import INDEPENDENT_CALCULATION_TOOLS, declared_provenance
     root = Path(__file__).resolve().parents[1]
     for entry in list_algorithms().values():
-        assert entry['code_anchor'] in (root / entry['file_path']).read_text(), entry['key']
+        from importlib.util import find_spec
+        module = entry['file_path'].removesuffix('.py').replace('/', '.')
+        path = Path(find_spec(module).origin)
+        assert str(path).endswith(entry['file_path'])
+        assert entry['code_anchor'] in path.read_text(), entry['key']
     for tool in INDEPENDENT_CALCULATION_TOOLS | {'calculate_relationship_observation'}:
         provenance = declared_provenance(tool, {})
         assert provenance['coverage'] == 'partial'

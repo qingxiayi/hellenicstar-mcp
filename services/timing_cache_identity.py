@@ -17,7 +17,7 @@ ZR_RULES_VERSION = "zr-lb-once-completion-age100-spiritshift-3"
 
 def _dependency_versions():
     versions = {}
-    for name in ("kerykeion", "pyswisseph", "pyswisseph3", "tzdata", "timezonefinder"):
+    for name in ("hellenicstar-core", "kerykeion", "pyswisseph", "pyswisseph3", "tzdata", "timezonefinder"):
         try:
             versions[name] = metadata.version(name)
         except metadata.PackageNotFoundError:

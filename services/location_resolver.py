@@ -221,22 +221,7 @@ def _get_timezone_finder():
     return _timezone_finder
 
 
-@dataclass(frozen=True)
-class LocationSnapshot:
-    """单一坐标 + 时区真相。不可变。"""
-    location_id: str
-    lat_wgs84: float
-    lng_wgs84: float
-    tz_iana: str              # 永远 IANA 名（如 "Europe/Paris"），绝不是数字 offset
-    country_code: str
-    admin1: Optional[str]
-    source: str               # "location_db" | "timezonefinder"
-    datum: str                # "WGS84"
-    version: str
-    province: str = ""
-    prefecture: str = ""
-    district: str = ""
-    adcode: str = ""
+from hellenicstar_core.civil_time_resolver import LocationSnapshot
 
 
 class LocationResolver:

@@ -104,7 +104,9 @@ def calculate_natal_data(*, year: int, month: int, day: int, hour: int,
         "birth_context": result["birth_context"],
         "settings": {"zodiac": "tropical", "house_system": house_system,
                      "longitude_unit": "degrees_0_360", "coordinate_datum": "WGS84",
-                     "node_model": "mean", "ephemeris": "swieph"},
+                     "node_model": "mean", "ephemeris": "swieph",
+                     "aspect_direction_field": "applying_dynamic",
+                     "aspect_direction_model": "same location, compare orb after 86.4 seconds; applying is legacy"},
         "planets": [
             {"key": p["key"], "name": p["cn"], "longitude": p["lon"],
              "sign": p["sign"], "house": p["house"],
@@ -396,10 +398,13 @@ def calculate_lots_data(*, year: int, month: int, day: int, hour: int,
     moon_lon = planets_map["moon"]
     cusps = list(result["cusps"]) if result.get("cusps") else []
 
-    lots_list = compute_lots(
-        asc_lon=asc_lon, sun_lon=sun_lon, moon_lon=moon_lon,
-        planets_map=planets_map, cusps=cusps, is_diurnal=is_diurnal,
-        requested_lots=lots, house_system=house_system, cusps_system=house_system)
+    try:
+        lots_list = compute_lots(
+            asc_lon=asc_lon, sun_lon=sun_lon, moon_lon=moon_lon,
+            planets_map=planets_map, cusps=cusps, is_diurnal=is_diurnal,
+            requested_lots=lots, house_system=house_system, cusps_system=house_system)
+    except ValueError as exc:
+        return _input_error(exc)
     return {
         "status": "ok",
         "birth_context": result["birth_context"],

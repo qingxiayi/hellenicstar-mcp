@@ -1,5 +1,7 @@
 # MCP tools
 
+本命盘与天象盘用 `applying_dynamic` 判断入出相，保留 `applying` 供旧客户端使用。古典评分可用 `planets` 过滤行星详情。时刻参数仍须显式提供时区，例如 `2026-04-15T11:21:33.75Z` 等同于 `2026-04-15T19:21:33.750000+08:00`。本地日期参数沿用原格式。
+
 ## 计算与传参
 
 - 全部工具统一采用平均交点，返回的 `calculation_envelope.lunar_node_policy` 为 `mean`。本命相位和日返的旧字段 `true_*_lunar_node` 保留兼容。相位扫描请用 `north_node` 和 `south_node`，明确请求真交点会返回输入错误。

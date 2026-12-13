@@ -49,10 +49,13 @@ def get_sub_module_versions() -> Dict[str, str]:
 
 
 def get_version_info() -> Dict[str, Any]:
-    return VersionInfo(
+    from hellenicstar_core import __version__
+    info = VersionInfo(
         protocol_version=PROTOCOL_VERSION,
         engine_version=ENGINE_VERSION,
         data_schema_version=DATA_SCHEMA_VERSION,
         plugin_manifest_version=get_plugin_manifest_version(),
         sub_modules=get_sub_module_versions(),
     ).to_dict()
+    info["calculation_core"] = __version__
+    return info

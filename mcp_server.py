@@ -37,11 +37,12 @@ from services.mcp_compute_gate import (ComputeBusy, ComputeGate,
                                        ComputeGateConfig, busy_result)
 from algorithm_registry import list_algorithms
 from versioning import get_version_info
+from services.core_host import preload_core_aliases
 from services.ephemeris_guard import verify_ephemeris, apply_ephe_path
 
 # Standalone MCP enforces the same ephemeris startup gate as Flask.
 verify_ephemeris(strict=True)
-
+preload_core_aliases()
 
 rate_limit.init_db()
 
@@ -423,7 +424,7 @@ def resolve_birth_coordinates(latitude: float, longitude: float) -> dict:
         return {"status": "invalid_input", "error": str(exc)}
 
 
-@tool(annotations=READ_ONLY, description="Calculate a tropical natal chart data table from an exact local birth date and time and a selected location_id. Choose placidus, whole_sign, equal, koch, regiomontanus, porphyry, campanus houses. If a repeated civil time is ambiguous, ask the user to choose fold 0 or 1 and call again. Do not guess an unknown birth time. For any natal interpretation, REQUIRED NEXT STEP before the final answer: call verify_natal_claims with this result's unchanged fact_reference and the draft's sign, house, retrograde and aspect claims. Correct contradicted claims and identify unverified ones before presenting the interpretation.")
+@tool(annotations=READ_ONLY, description="Calculate a tropical natal chart data table from an exact local birth date and time and a selected location_id. Choose placidus, whole_sign, equal, koch, regiomontanus, porphyry, campanus houses. Read applying_dynamic for aspect direction including moving angles and lots. The applying field is retained for legacy clients. If a repeated civil time is ambiguous, ask the user to choose fold 0 or 1 and call again. Do not guess an unknown birth time. For any natal interpretation, REQUIRED NEXT STEP before the final answer: call verify_natal_claims with this result's unchanged fact_reference and the draft's sign, house, retrograde and aspect claims. Correct contradicted claims and identify unverified ones before presenting the interpretation.")
 def calculate_natal_chart(
     *, year: StrictInt | None = None, month: StrictInt | None = None,
     day: StrictInt | None = None, hour: StrictInt | None = None, minute: StrictInt | None = None,
@@ -467,7 +468,7 @@ def calculate_natal_salience(
                                    distribution_points=distribution_points,reception_policy=reception_policy,dynamics_days=dynamics_days)
 
 
-@tool(annotations=READ_ONLY, meta=WHEEL_META, description="Render the existing natal chart wheel as a 720px PNG shown to the user. Requires an exact birth date, local time and selected location_id; supports placidus, whole_sign, equal, koch, regiomontanus, porphyry, campanus. Ask about ambiguous civil time instead of guessing fold.")
+@tool(annotations=READ_ONLY, meta=WHEEL_META, description="Render the existing natal chart wheel as a 720px PNG shown to the user. Use applying_dynamic for aspect direction. Requires an exact birth date, local time and selected location_id; supports placidus, whole_sign, equal, koch, regiomontanus, porphyry, campanus. Ask about ambiguous civil time instead of guessing fold.")
 def render_natal_chart(
     *, year: StrictInt | None = None, month: StrictInt | None = None,
     day: StrictInt | None = None, hour: StrictInt | None = None, minute: StrictInt | None = None,
@@ -497,11 +498,13 @@ def calculate_classical_factors(
     *, year: Annotated[StrictInt | None, Field(description='Exact birth year in the Gregorian local civil calendar; required for calculation, never guessed.')] = None, month: Annotated[StrictInt | None, Field(description='Local civil birth month, 1-12.')] = None,
     day: Annotated[StrictInt | None, Field(description='Local civil birth day, valid for the supplied year and month.')] = None, hour: Annotated[StrictInt | None, Field(description='Exact local civil birth hour, 0-23; do not substitute noon for an unknown time.')] = None, minute: Annotated[StrictInt | None, Field(description='Exact local civil birth minute, 0-59.')] = None,
     location_id: Annotated[str | None, Field(description='Confirmed birthplace ID from search_birthplace or resolve_birth_coordinates; not a city name.')] = None, house_system: Annotated[str | None, Field(description='Optional: placidus (default) or whole_sign. Reuse an explicit choice; disclose the selected system.')] = "placidus",
+    planets: Annotated[list[str] | None, Field(description='Optional classical-detail filter: sun, moon, mercury, venus, mars, jupiter, saturn. Omission, an empty list or no recognized names returns all seven; other classical outputs remain unchanged.')] = None,
     fold: Annotated[StrictInt | None, Field(description='For repeated local time during DST rollback, use user-confirmed 0 (first) or 1 (second); otherwise omit.')] = None
 ) -> dict:
     return calculate_classical_data(year=year, month=month, day=day, hour=hour,
                                     minute=minute, location_id=location_id,
-                                    house_system=house_system, fold=fold)
+                                    house_system=house_system, planets=planets,
+                                    fold=fold)
 
 
 @tool(annotations=READ_ONLY, description="Zodiacal releasing (Valens, 360-day years) from the Lot of Fortune and Lot of Spirit. Returns all level-1 periods, the level-2 periods inside the level-1 period containing as_of, and the level-3 periods inside the current level-2 period, with peak and loosing-of-the-bond markers. as_of defaults to today.")

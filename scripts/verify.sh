@@ -12,3 +12,6 @@ else
 fi
 npm ci --prefix tests/workbuddy --ignore-scripts --prefer-offline --no-audit --no-fund
 "$PYTHON" -m pytest tests/ -q "$@"
+"$PYTHON" core_release.py --installed
+export SWEPH_PATH="$PWD/ephe"
+"$PYTHON" -m pytest -q shared-core/tests/

@@ -5,6 +5,7 @@ import re
 import sqlite3
 
 
+from hellenicstar_core.iso_time import parse_datetime_param as _parse_datetime_param
 from services import rate_limit
 from services.location_resolver import DEFAULT_DB_PATH, LocationResolver
 
@@ -659,26 +660,6 @@ def _svg_to_png(svg, size):
         )
         return None
     return proc.stdout
-
-# --- Datetime Parsing ---
-from datetime import datetime
-
-def _parse_datetime_param(raw):
-    if not raw or not isinstance(raw, str):
-        raise ValueError('datetime 缺失或非法')
-    text = raw.strip()
-    if text.endswith('Z'):
-        text = text[:-1] + '+00:00'
-    try:
-        dt = datetime.fromisoformat(text)
-    except ValueError:
-        raise ValueError(f'datetime 格式非法：{raw}，应为 ISO 8601（如 2026-08-18T13:22:00+08:00）')
-    if dt.tzinfo is None:
-        raise ValueError(
-            f'datetime 必须带时区偏移：{raw}，应为 ISO 8601 带 offset'
-            '（如 2026-08-18T13:22:00+08:00 或 2026-08-18T05:22:00Z）'
-        )
-    return dt
 
 # --- Natal Axes ---
 _AXIS_KEYMAP = {

@@ -16,10 +16,10 @@ from services.forecast_natal import (
 )
 
 
-def _snapshot(planets, axes, cusps=()):
+def _snapshot(planets, axes, cusps=(), *, birth_jd_ut=2451545.0):
     return ForecastNatalSnapshot(
         context=None,
-        birth_jd_ut=2451545.0,
+        birth_jd_ut=birth_jd_ut,
         planets=MappingProxyType(planets),
         axes=MappingProxyType(axes),
         natal_engine_version="test",
@@ -118,11 +118,56 @@ def test_matrix_age_equals_required_arc_when_solve_is_identity(monkeypatch):
     result = solar_arc_compute.compute_solar_arc_events(
         snapshot, 2000, 1, 1, 0, 0, age_to=80.0
     )
-    for item in result["matrix"]:
-        sa = snapshot.planets[item["sa_point"]].longitude if item["sa_point"] in snapshot.planets else snapshot.axes[item["sa_point"]]
-        natal = snapshot.planets[item["natal_point"]].longitude if item["natal_point"] in snapshot.planets else snapshot.axes[item["natal_point"]]
-        required = (natal + item["angle"] - sa) % 360.0
-        assert abs(item["age"] - required) < 1e-9
+    # 所有坐标都是整数度。逐岁旋转整张盘并检查最短夹角，独立枚举
+    # 18 × 18 个有序点对，校验事件方向、年龄、标签、完整性及重复行。
+    points = {name: point.longitude for name, point in snapshot.planets.items()}
+    points.update(snapshot.axes)
+    labels = {0: "合", 90: "刑", 180: "冲"}
+    expected = []
+    for age in range(81):
+        for i, (sa, lon) in enumerate(points.items()):
+            for j, (target, natal) in enumerate(points.items()):
+                delta = (lon + age - natal) % 360
+                angle = min(delta, 360 - delta)
+                if angle not in labels:
+                    continue
+                # 出生瞬间镜像是同一个接触。刑相保留原来的 +90° 方向，
+                # 合冲沿用点集顺序。出生后必须补齐另一侧的刑相。
+                if age == 0 and (delta == 270 or (angle != 90 and i > j)):
+                    continue
+                expected.append((age, sa, target, angle, labels[angle]))
+    actual = [
+        (row["age"], row["sa_point"], row["natal_point"], row["angle"], row["aspect"])
+        for row in result["matrix"]
+    ]
+    assert actual == sorted(expected)
+
+
+def test_paris_directed_uranus_square_mercury_matches_wheel():
+    """巴黎 1990-04-15 18:00，当地时间。双盘与日期表须同时列出反向刑。"""
+    # Astro.com swetest 的本命位置及 1990-05-21 19:00:15.232 UT 推进太阳。
+    snapshot = _snapshot(
+        {
+            "sun": ForecastPoint(longitude=25.4197318, house=8),
+            "mercury": ForecastPoint(longitude=44.6244508, house=8),
+            "uranus": ForecastPoint(longitude=279.5878600, house=4),
+        },
+        {"asc": 177.0158608, "mc": 86.2403106, "dsc": 357.0158608, "ic": 266.2403106},
+        birth_jd_ut=2447997.166666667,
+    )
+    result = solar_arc_compute.compute_solar_arc_events(
+        snapshot, 1990, 4, 15, 18, 0, age_from=31, age_to=41, wheel_age=36.1251762961,
+    )
+    wheel = [
+        (row["angle"], row["orb"]) for row in result["bi_wheel"]["cross_aspects"]
+        if row["sr_planet"] == "uranus" and row["natal_planet"] == "mercury"
+    ]
+    assert wheel == [(90.0, 0.0)]
+    events = [
+        (row["angle"], row["aspect"], row["age"], row["date"]) for row in result["matrix"]
+        if row["sa_point"] == "uranus" and row["natal_point"] == "mercury"
+    ]
+    assert events == [(90.0, "刑", 36.13, "2026-05-31")]
 
 
 def test_bi_wheel_carries_natal_frame_and_rotated_solar_arc(monkeypatch):

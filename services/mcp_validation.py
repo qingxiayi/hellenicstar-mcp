@@ -3,6 +3,7 @@
 Every data tool is explicitly registered. Invalid results are withheld, not
 returned alongside an error. No reports, birth inputs or snapshots are stored.
 """
+from hellenicstar_core.iso_time import parse_iso_datetime
 from datetime import date, datetime, timedelta, timezone
 import math
 from zoneinfo import ZoneInfo
@@ -104,7 +105,7 @@ def fields(obj, spec, path=''):
 
 
 def instant(value):
-    return datetime.fromisoformat(value.replace('Z', '+00:00'))
+    return parse_iso_datetime(value)
 
 
 def longitude(v, path):

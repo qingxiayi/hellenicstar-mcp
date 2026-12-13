@@ -532,7 +532,9 @@ def compute_lots(
 
     if requested_lots:
         req_keys = [k.strip().lower() for k in requested_lots]
-        selected = [catalog[k] for k in req_keys if k in catalog]
+        if any(k not in catalog for k in req_keys):
+            raise ValueError("特殊点名称无效。可用名称包括 " + ", ".join(catalog))
+        selected = [catalog[k] for k in req_keys]
     else:
         selected = list(catalog.values())
 

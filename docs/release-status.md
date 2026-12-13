@@ -1,3 +1,12 @@
+# GitHub 源码发行 v0.1.18 · 2026-12-13
+
+本版使用 hellenicstar-core 0.1.3。位置和宫位使用 Swiss Ephemeris 3.00.01，交点采用平均月交点，保留原有 48 个工具。
+
+- 同一时刻的小数秒写法在 Python 3.10 和较新版本上保持一致。整秒和 1 至 6 位小数均可用，仍须带时区。关系观察的时间参数和输出核验也使用共享解析逻辑。
+- 本命盘和天象盘请读取 applying_dynamic 判断入出相。旧 applying 为兼容字段。calculate_classical_factors 可选 planets 筛选古典行星详情。
+- 包含合并内核的太阳弧、次限月相、相位窗口、关系盘精度、星历覆盖边界和并发加载修复。
+- 从源码根目录执行 python core_release.py，再按 requirements.lock 安装依赖，最后用 python core_release.py --installed 校验。vendor 内含固定版本 wheel，shared-core 内含其源码、星历补充文件和测试。
+
 # GitHub 源码发行 v0.1.17 · 2026-12-13
 
 统一采用平均月交点，保留旧字段名。修复南交点运动方向、逆行多次精确接触、终身行运计数、组合盘无效宫头和跨日时间处理。次限精确事件取最近整秒。日返、月返新增 utc_precise，可按实际时刻复算宫头。图片链接独立计时。

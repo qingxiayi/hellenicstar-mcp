@@ -100,7 +100,7 @@ def _parse_moment(text: str | None) -> datetime:
 def _jd(moment: datetime) -> float:
     u = moment.astimezone(timezone.utc)
     return swe.julday(u.year, u.month, u.day,
-                      u.hour + u.minute / 60 + u.second / 3600)
+                      u.hour + u.minute / 60 + (u.second + u.microsecond / 1e6) / 3600)
 
 
 def _forecast_snapshot(body: dict):
@@ -351,11 +351,7 @@ def _solar_return_source(year, month, day, hour, minute, location_id, target_yea
     return result, sr, rid
 
 
-def _return_utc_precise(jd: float) -> str:
-    """Expose the actual chart instant before display rounding."""
-    year, month, day, hour = swe.revjul(jd, swe.GREG_CAL)
-    at = datetime(year, month, day, tzinfo=timezone.utc) + timedelta(hours=hour)
-    return at.isoformat(timespec="microseconds").replace("+00:00", "Z")
+from services.transit_utils import return_utc_precise as _return_utc_precise
 
 
 def solar_return_data(*, year, month, day, hour, minute, location_id, target_year,
@@ -398,7 +394,7 @@ def _rel_aspect(a: dict) -> dict:
     return {"first": f'{a["first_chart"].upper() if a["first_chart"] != "composite" else "组合"}:{_zh(a["first_point"])}',
             "second": f'{a["second_chart"].upper() if a["second_chart"] != "composite" else "组合"}:{_zh(a["second_point"])}',
             "aspect": _ASPECT_ZH.get(a["aspect"], a["aspect"]), "angle": a["angle"],
-            "orb": round(a["orb"], 3), "tight": a.get("tight_contact")}
+            "orb": round(a["orb"], 6), "tight": a.get("tight_contact")}
 
 
 def _pair_sources(person_a, person_b, house_system):
@@ -657,14 +653,18 @@ def aspect_window_data(*, moment=None, location_id=None) -> dict:
         "status": "ok", "moment": when.isoformat(),
         "location_id": place,
         "settings": {"note": "total_days 是仍落在容许度内的天数，不代表影响力持续时间",
-                     "lots_location": "福点与精神点使用本次明确选择的地点"},
+                     "lots_location": "福点与精神点使用本次明确选择的地点",
+                     "calculation_moment": when.isoformat(),
+                     "truncation": "enter_truncated 与 exit_truncated 分别标记起止边界。sect_change 表示昼夜交界，search_limit 表示搜索上限。遇到截断时仅给出可计算区间的时长。"},
         "aspect_count": len(rows),
         "aspects": [{"point1": a["p1_cn"], "point2": a["p2_cn"], "aspect": a["aspect_cn"],
                      "angle": a["angle"], "orb": a["orb_deg"], "orb_limit": a["orb_limit"],
                      "applying": a["applying"], "phase": a["phase_cn"],
                      "total_days": a["total_days"], "elapsed_days": a["elapsed_days"],
                      "remaining_days": a["remaining_days"],
-                     "progress_pct": a["progress_pct"]} for a in rows],
+                     "progress_pct": a["progress_pct"],
+                     "enter_truncated": a["enter_truncated"],
+                     "exit_truncated": a["exit_truncated"]} for a in rows],
     }
 
 
@@ -702,6 +702,8 @@ def sky_chart_data(*, moment=None, location_id=None, house_system="placidus") ->
         "location": {"location_id": snap.location_id, "lat": snap.lat_wgs84,
                      "lng": snap.lng_wgs84, "tz_iana": snap.tz_iana},
         "settings": {"zodiac": "tropical", "house_system": house_system,
+                     "aspect_direction_field": "applying_dynamic",
+                     "aspect_direction_model": "same location, compare orb after 86.4 seconds; applying is legacy",
                      "chart_time_precision": "minute",
                      "chart_moment": local.replace(second=0, microsecond=0).isoformat(),
                      "motion_moment": when.isoformat()},
