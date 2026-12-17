@@ -2,17 +2,28 @@
 
 [English](README_en.md) | [中文说明](README.md)
 
-[v0.1.19 版本说明](docs/release-status.md) · 共享计算包 0.1.6 · 行运支持按所选地点和日期自动识别时区。
+[官网 MCP](https://hellenicstar.com/mcp/support) 已更新至 v0.1.20，共 50 个工具，新增单人三盘和双人业力合盘。连接地址为 `https://hellenicstar.com/mcp`。
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/downloads/)
 [![qingxiayi/hellenicstar-mcp MCP server](https://glama.ai/mcp/servers/qingxiayi/hellenicstar-mcp/badges/score.svg)](https://glama.ai/mcp/servers/qingxiayi/hellenicstar-mcp)
 
-独立的占星计算与星图渲染 MCP 服务，提供 **48 个工具**，支持 stdio 和
+本仓库的 [v0.1.19 源码](docs/release-status.md) 提供 **48 个工具**，支持 stdio 和
 Streamable HTTP。客户端负责交互与解读，服务返回可核对的计算数据和 PNG。
 不包含课程、会员、登录、支付或 AI 报告服务，不需要模型 API Key。
 
 本命、行运、关系盘及推运统一使用平均月交点。旧字段名中的 true 仅用于兼容。
+
+## 官网新增 · 业力占星
+
+| 想看的内容 | 可以这样问 |
+| --- | --- |
+| **单人三盘**　比较本命盘、前世盘（D12 十二分盘）与未来盘（H12 第十二谐波），查看月亮前后星和叠盘合相 | “帮我排业力三盘，看看月亮在三张盘里分别落在哪个星座。” |
+| **双人业力合盘**　查看双方交点轴、传统守护星，以及戴维森时空中点盘与两张本命盘的相位 | “帮我们做业力合盘，列出我的交点轴和对方日月、上升之间的主要相位。” |
+
+请提供每个人的出生日期、精确到分钟的当地出生时间和出生地点。两项工具都返回数据表。前世盘和未来盘是象征性名称，无法据此认定前世身份或预测未来事件。
+
+这两项工具已在官网提供。使用本地部署时，请确认工具列表中有 `calculate_karmic_charts` 和 `calculate_karmic_synastry`。
 
 ## 两种请求，同一套完整工具
 

@@ -1,6 +1,6 @@
 # HellenicStar Astrology MCP Server
 
-[Release v0.1.19](docs/release-status.md) uses calculation core 0.1.6. Transit tools can resolve local time from the selected place and date.
+The [hosted service](https://hellenicstar.com/mcp/support) runs v0.1.20 with **50 tools**, including two new karmic chart calculations. Connect at `https://hellenicstar.com/mcp`.
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/downloads/)
@@ -8,11 +8,20 @@
 
 [English](README_en.md) | [中文说明](README.md)
 
-**HellenicStar Astrology MCP** is a standalone astronomical calculation and Hellenistic astrology MCP (Model Context Protocol) server with **48 tools in the current source** for AI agents (Claude Desktop, Cursor, Codex, WorkBuddy, etc.). Deployed instances may differ; inspect their `tools/list`. Natal priorities v4 separates the Jones perspective into `jones_view`, with a side-by-side `view_comparison`. Jones no longer promotes natal priority membership or attention groups (`attention_layers` v3). Complete profiles and relationship facts remain unchanged; lists can change because the former Jones anchor is removed. See [parallel views and migration](docs/natal-jones-parallel-view.md). Deployment evidence is recorded separately.
+**HellenicStar Astrology MCP** is a standalone astronomical calculation and Hellenistic astrology MCP (Model Context Protocol) server with **48 tools in the v0.1.19 repository source** for AI agents (Claude Desktop, Cursor, Codex, WorkBuddy, etc.). Deployed instances may differ; inspect their `tools/list`. Natal priorities v4 separates the Jones perspective into `jones_view`, with a side-by-side `view_comparison`. Jones no longer promotes natal priority membership or attention groups (`attention_layers` v3). Complete profiles and relationship facts remain unchanged; lists can change because the former Jones anchor is removed. See [parallel views and migration](docs/natal-jones-parallel-view.md). Deployment evidence is recorded separately.
 
 By coupling the classical Swiss Ephemeris engine with rigorous Hellenistic rules and structured claim verification, it supplies calculated chart data and checks submitted factual claims. These checks do not guarantee that an LLM’s final interpretation is accurate or free of hallucinations.
 
 ---
+
+## Karmic astrology on the hosted service
+
+- **One person** · Compare natal placements, D12 duads and the 12th harmonic (H12), including lunar neighbors and conjunctions to the natal chart. Try “Compare the Moon’s sign in my natal, D12 and H12 charts.”
+- **Two people** · Compare nodal axes, traditional rulers and each person’s contacts with the Davison chart. Try “In our karmic synastry, which aspects connect my nodal axis to their Sun, Moon and Ascendant?”
+
+Provide each person’s birth date, local time to the minute and birthplace. Both tools return data tables. Past and future life labels are symbolic and cannot establish identities or predict events.
+
+For local installations, check the tool list for `calculate_karmic_charts` and `calculate_karmic_synastry`.
 
 ## Guided requests and direct professional use
 
